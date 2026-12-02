@@ -44,7 +44,7 @@ WinSW.
 - Windows Server 2016 or later (2019, 2022 recommended)
 - IIS 8.5 or later
 - Node.js 24 LTS (24.11.0) or later
-- npm 11.x or later
+- npm 11.x or later (included with Node.js 24)
 - Administrator access to the server
 
 ### Required IIS Components
