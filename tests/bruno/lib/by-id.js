@@ -36,9 +36,12 @@ const WRAPPERS = {
 // Well-formed (sourcedIds are 32-character MD5 hex strings) but matches no record.
 const UNKNOWN_ID = '00000000000000000000000000000000';
 
-// Sub-types the E2E data sets may not contain: the Grand Bend sessions all map
-// to `semester`. When one of these collections is empty, its valid-id check is
-// reported as skipped instead of failing.
+// Sub-types the E2E data sets don't contain: the stock Grand Bend sessions all
+// map to `semester` (see the TermDescriptor rows in 02_descriptorMappings.sql),
+// and that data comes from the ODS populated template, which we don't modify.
+// When one of these collections is empty, its valid-id check is reported as skipped
+// instead of failing. The terms and gradingPeriods filters are still exercised
+// by the wrong-sub-type checks below, using a semester id.
 const MAY_BE_EMPTY = ['terms', 'gradingPeriods'];
 
 const filtered = (endpoint, filter) => `${endpoint}?filter=${encodeURIComponent(filter)}`;
