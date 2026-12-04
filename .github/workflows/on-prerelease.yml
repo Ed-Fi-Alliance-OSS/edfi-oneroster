@@ -40,9 +40,16 @@ jobs:
 
           if [[ $PACKAGEVERSION =~ "alpha" ]]
           then
-            # Pre-releases get the tag "pre"
+            # Alpha builds (merges to main before a beta) get only the tag "pre".
             APITAGS="${{ env.API_IMAGE_NAME }}:pre"
             TAGVERSION="pre"
+          elif [[ $PACKAGEVERSION == *-* ]]
+          then
+            # Any other pre-release (beta) keeps "pre" current and gets its exact
+            # version, which the E2E jobs test. No shortened minor tag: that one
+            # must only point at a release.
+            APITAGS="${{ env.API_IMAGE_NAME }}:pre,${{ env.API_IMAGE_NAME }}:${PACKAGEVERSION}"
+            TAGVERSION="${PACKAGEVERSION}"
           else
             # Releases get the version, plus shortened form for minor release.
             # We are not using shortened form for major or using "latest"
@@ -52,6 +59,8 @@ jobs:
             TAGVERSION="${PACKAGEVERSION}"
           fi
 
+          echo "Docker tags: $APITAGS"
+          echo "Image tag tested by the E2E jobs: $TAGVERSION"
           echo "APITAGS=$APITAGS" >> $GITHUB_OUTPUT
           echo "TAGVERSION=$TAGVERSION" >> $GITHUB_OUTPUT
 
@@ -85,7 +94,7 @@ jobs:
           push: true
 
   bruno-e2e:
-    name: Bruno E2E Tests (${{ matrix.install-type }}, Data Standard ${{ matrix.version }})
+    name: Bruno E2E Tests (${{ matrix.db-type }}, ${{ matrix.install-type }}, Data Standard ${{ matrix.version }})
     needs: docker-publish
     runs-on: ubuntu-latest
     env:
@@ -93,6 +102,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        db-type: [postgres, mssql]
         install-type: [SingleTenant, MultiTenant]
         version: ['4.0.0', '5.2.0', '6.1.0']
     steps:
@@ -134,6 +144,7 @@ jobs:
         env:
           DS_VERSION: ${{ matrix.version }}
           INSTALL_TYPE: ${{ matrix.install-type }}
+          DB_TYPE: ${{ matrix.db-type }}
         run: |
-          Write-Host "$env:INSTALL_TYPE - Running Bruno E2E tests for $env:DS_VERSION using image: $env:ONEROSTER_IMAGE"
-          ./tests/bruno/run-bruno-e2e.ps1 -Version $env:DS_VERSION -NeedEnvironmentSetup -BrunoConfig "ci.bru" -InstallType $env:INSTALL_TYPE
+          Write-Host "$env:DB_TYPE $env:INSTALL_TYPE - Running Bruno E2E tests for $env:DS_VERSION using image: $env:ONEROSTER_IMAGE"
+          ./tests/bruno/run-bruno-e2e.ps1 -Version $env:DS_VERSION -NeedEnvironmentSetup -BrunoConfig "ci.bru" -InstallType $env:INSTALL_TYPE -DbType $env:DB_TYPE

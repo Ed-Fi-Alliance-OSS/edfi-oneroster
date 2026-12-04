@@ -145,7 +145,8 @@ function Setup-EnvironmentAndContainers {
         Write-Host "Building OneRoster image from local Dockerfile..." -ForegroundColor Cyan
         & $composeScript -EnvFile $envFile -GenerateSigningKeys -InitializeAdminClients -InitializeOneRosterViews -Rebuild -InstallType $InstallType -DbType $DbType
     } else {
-        Write-Host "Using prebuilt image: $env:ONEROSTER_IMAGE" -ForegroundColor Cyan
+        $image = if ($env:ONEROSTER_IMAGE) { $env:ONEROSTER_IMAGE } else { 'edfialliance/one-roster-api:pre (compose default)' }
+        Write-Host "Using prebuilt image: $image" -ForegroundColor Cyan
         & $composeScript -EnvFile $envFile -GenerateSigningKeys -InitializeAdminClients -InitializeOneRosterViews -InstallType $InstallType -DbType $DbType
     }
     if ($LASTEXITCODE -ne 0) {
