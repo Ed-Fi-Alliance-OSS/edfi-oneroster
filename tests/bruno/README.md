@@ -261,7 +261,9 @@ token request bodies. Each token stays inside its request, so the full-scope
 
 The `tests/lea-client` folder calls `academicSessions`, `orgs`, `courses` and
 `classes` with the LEA token from the `oauth` folder and checks that each returns
-HTTP 200 and exactly the expected number of records.
+HTTP 200 and exactly the expected number of records. Its single request runs
+`runLeaBaselines` from `lib/lea-baselines.js`, which reports each endpoint as its
+own named test, e.g. `lea client › classes → 1954 records`.
 
 The expected counts are per data set, so each E2E env file
 (`environments/*.env`) sets them next to `MAX_PAGE_SIZE`:
@@ -276,7 +278,7 @@ LEA_CLASSES_TOTAL=1954
 The Bruno environments expose them as `leaAcademicSessionsTotal`, `leaOrgsTotal`,
 `leaCoursesTotal` and `leaClassesTotal`. When a value is missing, the test fails
 and reports the count the run returned, which is how a new data set gets its
-baseline. Each request asks for `maxPageSize` records, so a baseline larger than
+baseline. Each call asks for `maxPageSize` records, so a baseline larger than
 `MAX_PAGE_SIZE` fails rather than being compared with a truncated page.
 
 ## Troubleshooting
