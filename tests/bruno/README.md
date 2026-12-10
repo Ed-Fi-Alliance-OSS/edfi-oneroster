@@ -5,7 +5,7 @@ This directory contains Bruno collections and scripts for running end-to-end
 
 ## Prerequisites
 
-- Node.js (22.x or higher recommended)
+- Node.js 24 LTS (24.11.0) or later
 - Bruno CLI (`@usebruno/cli`) installed globally or ad-hoc (see below)
 - Docker and Docker Compose (for running the stack)
 - PowerShell (for running the automation script)
@@ -67,7 +67,18 @@ From the project root, run the PowerShell script:
 - Starts Docker containers for the Ed-Fi OneRoster stack
 - Waits for API endpoints to be healthy
 - Runs all Bruno tests in the collection using the correct environment
+- Writes a JUnit report for each Bruno run to `results/` (`bruno.xml`, or
+  `bruno-tenant1.xml` and `bruno-tenant2.xml` for MultiTenant). The folder is
+  cleared at the start of each run and is not tracked by git
 - Stops and cleans up all services after tests complete
+
+In CI, the `bruno-e2e` job publishes these reports as a "Bruno E2E Results" check
+on the pull request, one per matrix combination, listing each test by name with
+its result. Each request is listed with its folder path, e.g.
+`scopes › roster-readonly › roster.readonly access`, so requests with the same name
+in different folders stay distinct. Skipped requests are listed as skipped. The check isn't created for
+pull requests from forks, which only get a read-only token; the job log is the
+only output there.
 
 ### Run Bruno Tests Manually (Docker Environment)
 
@@ -80,10 +91,13 @@ If you want to run Bruno tests directly (without the PowerShell script):
 
 ```powershell
 cd tests/bruno
-bru run . --env-file environments/local.bru -r
+bru run . --env-file environments/local.bru -r --insecure --sandbox developer
 # Or, if bru is not installed globally:
-npx bru run . --env-file environments/local.bru -r
+npx bru run . --env-file environments/local.bru -r --insecure --sandbox developer
 ```
+
+`--insecure` accepts the stack's self-signed certificate and `--sandbox developer`
+is needed by the scope tests (see [OAuth scope access tests](#oauth-scope-access-tests)).
 
 ## Running the Application Locally (Host Machine) and Using Bruno
 
@@ -106,7 +120,7 @@ To use Bruno for API testing against your local environment:
   $env:LEA_SECRET="your-lea-secret"
   # ...set other variables as needed
   cd tests/bruno
-  bru run . --env-file environments/local.bru -r
+  bru run . --env-file environments/local.bru -r --insecure --sandbox developer
   ```
 
 - If you set the values directly in `local.bru`, no environment variables are
@@ -145,25 +159,103 @@ The `tests/oneroster/pagination` folder covers the parameter contract:
 - `fetch all pages` — walks `offset` in 100-record pages until the view is
   drained, then asserts no duplicates and that the total matches the
   single-request baseline. This is the pattern integrators must use against a
-  capped API, and it works regardless of `MAX_PAGE_SIZE`. It re-enters itself
-  with `bru.setNextRequest` and stops after 200 pages as a safety valve.
+  capped API, and it works regardless of `MAX_PAGE_SIZE`. The request fetches
+  the first page and its tests fetch the rest with `bru.sendRequest`, so it is
+  one entry in the test report. It stops after 200 pages as a safety valve.
+
+## Get-by-id tests
+
+The `tests/oneroster/by-id` folder covers `GET /{resource}/{id}` on all 12
+rostering endpoints (ONEROSTER-91). It has a single request whose tests call
+`runByIdChecks` from `lib/by-id.js` with the full-scope `lea-odsApiToken`. Each
+check is its own named test in the report:
+
+- `by-id › classes/{id} → 200`: the first record of the collection (`?limit=1`),
+  fetched by its `sourcedId`, comes back with only the spec wrapper key (`class`,
+  `user`, `demographics`, …) holding the same record the collection returned.
+- `by-id › classes/{unknown id} → 404`: a well-formed id that matches nothing
+  returns 404 in the `imsx_*` envelope, with no record.
+- `by-id › students/{teacher id} → 404`: a filtered endpoint doesn't return a
+  record of another sub-type. terms and gradingPeriods get a semester id, schools a
+  district id, students a teacher id and teachers a student id.
+
+The wrapper keys and the sub-type pairs are in `lib/by-id.js`. The collection keys
+come from `lib/access-matrix.js`.
+
+The E2E data sets have no terms or grading periods (the Grand Bend sessions all map
+to `semester`), so when `/terms` or `/gradingPeriods` is empty its valid-id check is
+reported as `by-id › terms/{id} → skipped, no terms in this data set`. Every other
+collection must have at least one record, including a semester and a district.
 
 ## OAuth scope access tests
 
 The `tests/scopes` folder checks that each OneRoster scope grants exactly the
 endpoints the OneRoster 1.2 Rostering spec (section 4.3.3) allows. It runs after
-the other folders. Each subfolder covers one scope:
+the other folders. Each subfolder covers one scope set, and its `docs` block names
+the Jira test ticket it implements.
 
-1. It requests an LEA token limited to that single scope and asserts the token
-   was issued with only that scope.
-2. It calls the endpoints that scope should reach (expecting HTTP 200) and
-   those it should not (expecting HTTP 403 in the `imsx_*` error envelope).
+### Data-driven pattern
 
-The scope URIs are defined once as collection variables in `collection.bru`
-(`scopeRoster`, `scopeRosterCore`, `scopeRosterDemographics`). Each subfolder
-stores its token in its own environment variable, so the full-scope
-`lea-odsApiToken` used by the other folders is left untouched. Each subfolder's
-`docs` block names the Jira test ticket it implements.
+Each scope subfolder (`roster-readonly/`, `roster-core-readonly/`,
+`roster-demographics-readonly/`) has a single request:
+
+1. The request asks for an LEA token limited to the scope set.
+2. Its tests call `runAccessMatrix`, which checks that the token holds exactly
+   those scopes, then calls every endpoint in `lib/access-matrix.js` and creates
+   one named test per endpoint, e.g. `roster-demographics.readonly › users → 403`.
+   If the token request fails, only the token test is reported and the endpoints
+   are skipped.
+3. A 200 must return the endpoint's collection. A 403 must return the `imsx_*`
+   error envelope, with a description that mentions the scope, and no data.
+   Failure messages include the endpoint, the status and the start of the body.
+
+The shared code lives in `lib/`:
+
+- `lib/access-matrix.js` — the scope URIs, each endpoint's collection key and the
+  scopes that grant it, and `expectedStatus(scopes, endpoint)`. This is the only
+  place the access rules are written down. Access is denied unless a scope grants
+  it, so an empty scope set expects 403 everywhere.
+- `lib/assertions.js` — `expectAllowed`, `expectForbidden` and `expectNotFound`, plus
+  `describe`, which formats the endpoint, status and start of the body for messages.
+- `lib/request.js` — `sendRequest(bru, { method, url, token, body, headers })`, a
+  general helper around `bru.sendRequest` that returns `{ status, body }` for any
+  status. `method` defaults to `GET`; `token`, `body` and `headers` are optional.
+  Other script-driven tests can use it too.
+- `lib/scope-access.js` — `runAccessMatrix(test, expect, bru, { label, scopes, res })`,
+  the token check and the per-endpoint loop. `scopes` are keys of `SCOPES` in
+  `lib/access-matrix.js`, e.g. `['rosterDemographics']`, and `res` is the token
+  response.
+- `lib/by-id.js` — `runByIdChecks(test, expect, bru, { token })`, the get-by-id
+  checks (see [Get-by-id tests](#get-by-id-tests)).
+
+To add a scope set, copy one of the subfolders, rename the folder and
+the request, and change the requested `scope` in the body and the `label` and
+`scopes` passed to `runAccessMatrix`. Don't add expected statuses to the request;
+if the spec changes, change `lib/access-matrix.js`.
+
+Things to know when working on these tests:
+
+- **Sandbox.** The tests need Bruno's developer sandbox. In the default safe
+  sandbox, `bru.sendRequest` drops the body of a non-2xx response, so the 403
+  envelope can't be checked. The E2E script passes `--sandbox developer` for the
+  whole run. Pass it too when you run `bru` yourself, and in the desktop app pick
+  the Developer Mode sandbox for the collection.
+- **`require` paths.** In a `.bru` file, `require('./lib/scope-access.js')`
+  resolves from the collection root (`tests/bruno/`), not from the `.bru` file.
+  Paths relative to the file (`../../lib/...`) and paths without `./` (`lib/...`)
+  fail. Inside `lib/`, a module requires its neighbors relative to itself
+  (`require('./access-matrix.js')`).
+- **Token limit.** The ODS allows 15 active tokens per client within 30 minutes.
+  Get one token per scope set, not one per endpoint. Running the suite several
+  times in a row locally can still hit `429 Too Many Tokens`; wait for the old
+  tokens to expire.
+- **Run order.** In a recursive run, a subfolder runs before the requests next to
+  it, whatever their `seq`.
+
+The scope URIs are also collection variables in `collection.bru`
+(`scopeRoster`, `scopeRosterCore`, `scopeRosterDemographics`), used in the
+token request bodies. Each token stays inside its request, so the full-scope
+`lea-odsApiToken` used by the other folders is left untouched.
 
 ## LEA client access tests
 
@@ -190,6 +282,10 @@ baseline. Each request asks for `maxPageSize` records, so a baseline larger than
 ## Troubleshooting
 
 - Ensure Docker is running and ports are available
+- If `fetch all pages` fails with `self-signed certificate` when you run `bru`
+  manually against the Docker stack, add `--insecure`. Requests sent from
+  scripts with `bru.sendRequest` only skip the TLS check with that flag. The
+  E2E script already passes it
 - If you see 'You can run only at the root of a collection', make sure you are in the directory with `bruno.json` when running `bru`
 - For CLI version issues, check your global install with `bru --version` or ensure your CI workflow installs Bruno CLI before running tests
 

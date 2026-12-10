@@ -51,7 +51,7 @@ paths:
       tags:
         - Basic Rostering
         - Rostering
-      summary: getAcademicSessions
+      summary: getAllAcademicSessions
       description: Return collection of all academic sessions.
       security:
         - oauth2_auth:
@@ -123,7 +123,7 @@ paths:
           in: path
           required: true
           description: An identifier from [ims/oneroster/rostering/v1p2/academicSessions]
-          x-source: getAcademicSessions
+          x-source: getAllAcademicSessions
           schema:
             type: string
       responses:
@@ -140,7 +140,7 @@ paths:
       tags:
         - Basic Rostering
         - Rostering
-      summary: getClasses
+      summary: getAllClasses
       description: Return collection of classes.
       security:
         - oauth2_auth:
@@ -212,7 +212,7 @@ paths:
           in: path
           required: true
           description: An identifier from [ims/oneroster/rostering/v1p2/classes]
-          x-source: getClasses
+          x-source: getAllClasses
           schema:
             type: string
       responses:
@@ -229,7 +229,7 @@ paths:
       tags:
         - Basic Rostering
         - Rostering
-      summary: getCourses
+      summary: getAllCourses
       description: Return collection of courses.
       security:
         - oauth2_auth:
@@ -301,7 +301,7 @@ paths:
           in: path
           required: true
           description: An identifier from [ims/oneroster/rostering/v1p2/courses]
-          x-source: getCourses
+          x-source: getAllCourses
           schema:
             type: string
       responses:
@@ -318,7 +318,7 @@ paths:
       tags:
         - Basic Demographics
         - Demographics
-      summary: getDemographics
+      summary: getAllDemographics
       description: Return collection of demographics.
       security:
         - oauth2_auth:
@@ -378,7 +378,7 @@ paths:
       tags:
         - Basic Demographics
         - Demographics
-      summary: getDemographic
+      summary: getDemographics
       description: Return specific demographics.
       security:
         - oauth2_auth:
@@ -390,7 +390,7 @@ paths:
           in: path
           required: true
           description: An identifier from [ims/oneroster/rostering/v1p2/demographics]
-          x-source: getDemographics
+          x-source: getAllDemographics
           schema:
             type: string
       responses:
@@ -407,7 +407,7 @@ paths:
       tags:
         - Basic Rostering
         - Rostering
-      summary: getEnrollments
+      summary: getAllEnrollments
       description: Return collection of all enrollments.
       security:
         - oauth2_auth:
@@ -479,7 +479,7 @@ paths:
           in: path
           required: true
           description: An identifier from [ims/oneroster/rostering/v1p2/enrollments]
-          x-source: getEnrollments
+          x-source: getAllEnrollments
           schema:
             type: string
       responses:
@@ -496,7 +496,7 @@ paths:
       tags:
         - Convenience Rostering
         - Rostering
-      summary: getGradingPeriods
+      summary: getAllGradingPeriods
       description: Return collection of grading periods.  A Term is an instance of an
         AcademicSession.
       security:
@@ -571,7 +571,7 @@ paths:
           in: path
           required: true
           description: An identifier from [ims/oneroster/rostering/v1p2/gradingPeriods]
-          x-source: getGradingPeriods
+          x-source: getAllGradingPeriods
           schema:
             type: string
       responses:
@@ -589,7 +589,7 @@ paths:
       tags:
         - Basic Rostering
         - Rostering
-      summary: getOrgs
+      summary: getAllOrgs
       description: Return collection of Orgs.
       security:
         - oauth2_auth:
@@ -661,7 +661,7 @@ paths:
           in: path
           required: true
           description: An identifier from [ims/oneroster/rostering/v1p2/orgs]
-          x-source: getOrgs
+          x-source: getAllOrgs
           schema:
             type: string
       responses:
@@ -678,7 +678,7 @@ paths:
       tags:
         - Convenience Rostering
         - Rostering
-      summary: getSchools
+      summary: getAllSchools
       description: Return collection of schools. A School is an instance of an Org.
       security:
         - oauth2_auth:
@@ -750,7 +750,7 @@ paths:
           in: path
           required: true
           description: An identifier from [ims/oneroster/rostering/v1p2/schools]
-          x-source: getSchools
+          x-source: getAllSchools
           schema:
             type: string
       responses:
@@ -767,7 +767,7 @@ paths:
       tags:
         - Convenience Rostering
         - Rostering
-      summary: getStudents
+      summary: getAllStudents
       description: Return collection of students.  A Student is an instance of a User.
       security:
         - oauth2_auth:
@@ -839,7 +839,7 @@ paths:
           in: path
           required: true
           description: An identifier from [ims/oneroster/rostering/v1p2/students]
-          x-source: getStudents
+          x-source: getAllStudents
           schema:
             type: string
       responses:
@@ -856,7 +856,7 @@ paths:
       tags:
         - Convenience Rostering
         - Rostering
-      summary: getTeachers
+      summary: getAllTeachers
       description: Return collection of teachers.  A Teacher is an instance of a User.
       security:
         - oauth2_auth:
@@ -928,7 +928,7 @@ paths:
           in: path
           required: true
           description: An identifier from [ims/oneroster/rostering/v1p2/teachers]
-          x-source: getTeachers
+          x-source: getAllTeachers
           schema:
             type: string
       responses:
@@ -945,7 +945,7 @@ paths:
       tags:
         - Convenience Rostering
         - Rostering
-      summary: getTerms
+      summary: getAllTerms
       description: Return collection of terms.  A Term is an instance of an AcademicSession.
       security:
         - oauth2_auth:
@@ -1018,7 +1018,7 @@ paths:
           in: path
           required: true
           description: An identifier from [ims/oneroster/rostering/v1p2/terms]
-          x-source: getTerms
+          x-source: getAllTerms
           schema:
             type: string
       responses:
@@ -1035,7 +1035,7 @@ paths:
       tags:
         - Basic Rostering
         - Rostering
-      summary: getUsers
+      summary: getAllUsers
       description: Return collection of users
       security:
         - oauth2_auth:
@@ -1107,7 +1107,7 @@ paths:
           in: path
           required: true
           description: An identifier from [ims/oneroster/rostering/v1p2/users]
-          x-source: getUsers
+          x-source: getAllUsers
           schema:
             type: string
       responses:
