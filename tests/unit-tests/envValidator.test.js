@@ -30,6 +30,9 @@ describe('envValidator', () => {
     delete process.env.DB_REQUEST_TIMEOUT;
     delete process.env.ENABLE_SWAGGER_UI;
     delete process.env.ENABLE_OPEN_API_METADATA;
+    delete process.env.CORRELATION_ID_ENABLED;
+    delete process.env.CORRELATION_ID_RESPONSE_HEADER;
+    delete process.env.CORRELATION_ID_HEADER_NAMES;
 
     // Import the module
     const envValidator = await import('../../src/utils/envValidator.js');
@@ -138,6 +141,46 @@ describe('envValidator', () => {
         `should fail if ${name} is "%s"`,
         (value) => {
           process.env[name] = value;
+          const result = validateEnvironmentVariables();
+          expect(result.isValid).toBe(false);
+          expect(result.errors).toContain(invalidError);
+        }
+      );
+    });
+
+    describe.each(['CORRELATION_ID_ENABLED', 'CORRELATION_ID_RESPONSE_HEADER'])('%s validation', (name) => {
+      const invalidError = `${name} must be either "true" or "false" if set`;
+
+      test.each(['true', 'FALSE', ' false '])(`should pass if ${name} is "%s"`, (value) => {
+        process.env[name] = value;
+        const result = validateEnvironmentVariables();
+        expect(result.isValid).toBe(true);
+      });
+
+      test.each(['0', 'no', 'off'])(`should fail if ${name} is "%s"`, (value) => {
+        process.env[name] = value;
+        const result = validateEnvironmentVariables();
+        expect(result.isValid).toBe(false);
+        expect(result.errors).toContain(invalidError);
+      });
+    });
+
+    describe('CORRELATION_ID_HEADER_NAMES validation', () => {
+      const invalidError = 'CORRELATION_ID_HEADER_NAMES must be a comma-separated list of valid HTTP header names';
+
+      test.each(['X-Correlation-ID', 'X-Request-ID, traceparent', ' Correlation-ID ,'])(
+        'should pass with "%s"',
+        (value) => {
+          process.env.CORRELATION_ID_HEADER_NAMES = value;
+          const result = validateEnvironmentVariables();
+          expect(result.isValid).toBe(true);
+        }
+      );
+
+      test.each(['X Correlation ID', 'X-Request-ID,Bad:Header', 'X-Id\r\nSet-Cookie'])(
+        'should fail with %j',
+        (value) => {
+          process.env.CORRELATION_ID_HEADER_NAMES = value;
           const result = validateEnvironmentVariables();
           expect(result.isValid).toBe(false);
           expect(result.errors).toContain(invalidError);

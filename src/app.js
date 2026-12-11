@@ -9,6 +9,12 @@ import { auth } from 'express-oauth2-jwt-bearer';
 import { jwtVerifyWithPem } from './middleware/jwtVerifyWithPem.js';
 import { extractTenantMiddleware } from './middleware/tenantMiddleware.js';
 import { validateOdsInstanceFlow } from './middleware/odsInstanceValidationMiddleware.js';
+import { createCorrelationIdMiddleware } from './middleware/correlationIdMiddleware.js';
+import {
+  isCorrelationIdEnabled,
+  isCorrelationIdResponseHeaderEnabled,
+  getCorrelationIdHeaderNames
+} from './config/correlation-id-config.js';
 import { isMultiTenancyEnabled } from './config/multi-tenancy-config.js';
 import { getOdsContextConfig, buildRoutePattern } from './config/ods-context-config.js';
 import { isSwaggerUiEnabled, isSwaggerUiConfigured, isOpenApiMetadataEnabled } from './config/api-docs.js';
@@ -80,14 +86,31 @@ const app = express();
 // Apply trust proxy configuration
 app.set('trust proxy', trustProxyEnabled);
 
+// Correlation ID: mounted first so every log entry for the request, including those from the
+// middleware below, carries the ID.
+const correlationIdEnabled = isCorrelationIdEnabled();
+const correlationIdInResponse = correlationIdEnabled && isCorrelationIdResponseHeaderEnabled();
+const correlationIdHeaderNames = getCorrelationIdHeaderNames();
+if (correlationIdEnabled) {
+  app.use(createCorrelationIdMiddleware({
+    headerNames: correlationIdHeaderNames,
+    includeInResponse: correlationIdInResponse,
+  }));
+} else {
+  logger.info('Correlation IDs are disabled (CORRELATION_ID_ENABLED=false)');
+}
+
 // Configurable CORS origins
 const allowedOrigins = process.env.CORS_ORIGINS;
+// Let browser clients read the correlation ID response header.
+const corsExposedHeaders = correlationIdInResponse ? { exposedHeaders: [correlationIdHeaderNames[0]] } : {};
 let corsOptions;
 if (!allowedOrigins) {
-  corsOptions = { origin: true };
+  corsOptions = { origin: true, ...corsExposedHeaders };
 } else {
   const originsArray = allowedOrigins.split(',').map(o => o.trim());
   corsOptions = {
+    ...corsExposedHeaders,
     origin: function (origin, callback) {
       // Allow requests with no origin (curl, postman, server-to-server)
       if (!origin) return callback(null, true);
