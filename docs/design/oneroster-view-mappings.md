@@ -92,9 +92,11 @@ Two row types are `UNION ALL`-ed:
 
 Nuance: `calendar_windows` uses `grouping sets` to compute both school-level and school+calendar-code windows; `summarize_school_year` keeps only the school-level aggregate (`calendarcode is null`).
 
-### `classes` ← `sections`, `courseOfferings`, `schools`
+### `classes` ← `sections`, `courseOfferings`, `courses`, `schools`
 
-One row per Ed-Fi `section`. `sourcedId = md5(lower(localCourseCode)-schoolId-schoolYear-lower(sectionIdentifier)-lower(sessionName))`. Joins `courseoffering` on the full natural key for the title and course reference; left-joins `sectionclassperiod` aggregated into a `periods` JSON array, grouped/joined on the full Section natural key (`localCourseCode, schoolId, schoolYear, sectionIdentifier, sessionName`) — not `sectionIdentifier` alone, since that value is commonly reused across schools/districts in a shared ODS and would otherwise merge unrelated sections' periods together. `classType` is hard-coded `'scheduled'`; `grades`, `subjects`, `subjectCodes` are `NULL` (not derivable). Emits references to its `course`, `school` (org), and `terms` (academic session).
+One row per Ed-Fi `section`. `sourcedId = md5(lower(localCourseCode)-schoolId-schoolYear-lower(sectionIdentifier)-lower(sessionName))`. Joins `courseoffering` on the full natural key for the title and course reference, and left-joins `course` on its full key (`courseCode, educationOrganizationId`) for the title fallback; left-joins `sectionclassperiod` aggregated into a `periods` JSON array, grouped/joined on the full Section natural key (`localCourseCode, schoolId, schoolYear, sectionIdentifier, sessionName`) — not `sectionIdentifier` alone, since that value is commonly reused across schools/districts in a shared ODS and would otherwise merge unrelated sections' periods together. `classType` is hard-coded `'scheduled'`; `grades`, `subjects`, `subjectCodes` are `NULL` (not derivable). Emits references to its `course`, `school` (org), and `terms` (academic session).
+
+Nuance: `title` is the trimmed `localCourseTitle`, or `course.courseTitle` when that is blank (`''` only as a safety net). OneRoster specification requires a class title; Ed-Fi model makes the local title optional but requires the course title. `dateLastModified` is `section.lastmodifieddate`; a title change on the course offering or course doesn't bump it.
 
 ### `courses` ← `courses`, `courseOfferings`, `schools`, `localEducationAgencies`
 

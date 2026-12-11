@@ -39,10 +39,13 @@ classes as (
         ) as "sourcedId", -- unique ID constructed from natural key of Ed-Fi Sections (incl. SchoolYear)
 	    'active' as "status",
 	    section.lastmodifieddate as "dateLastModified",
-	    case
-            when courseoffering.localcoursetitle is null then ''
-            else courseoffering.localcoursetitle
-        end as "title", -- consider adding section_id here?
+	    -- OneRoster requires a title. LocalCourseTitle is optional in Ed-Fi, so when
+	    -- it is blank fall back to the course's CourseTitle, which Ed-Fi requires.
+	    coalesce(
+            nullif(trim(courseoffering.localcoursetitle), ''),
+            course.coursetitle,
+            ''
+        ) as "title", -- consider adding section_id here?
 	    section.localcoursecode as "classCode",
 	    'scheduled' as "classType", -- do we need a homeroom indicator?
 	    section.locationclassroomidentificationcode as "location",
@@ -100,6 +103,9 @@ classes as (
             AND section.schoolid = courseoffering.schoolid
             AND section.schoolyear = courseoffering.schoolyear
             AND section.sessionname = courseoffering.sessionname
+	    left join edfi.course course
+            on courseoffering.coursecode = course.coursecode
+            and courseoffering.educationorganizationid = course.educationorganizationid
 	    left join periods
             on section.sectionidentifier = periods.sectionidentifier
             and section.localcoursecode = periods.localcoursecode
