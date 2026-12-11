@@ -13,7 +13,8 @@ The MSSQL implementation uses:
 
 - **Tables** instead of materialized views for data storage
 - **Stored procedures** for data refresh logic
-- **SQL Server Agent jobs** for scheduled refreshes (every 15 minutes)
+- **A SQL Server Agent job** for scheduled refreshes (once a day at 02:00 as
+  shipped; see [Refresh schedule](#refresh-schedule))
 - **Staging tables** for atomic data swaps during refresh
 
 ## Files Overview
@@ -41,7 +42,8 @@ directory structure.
 ### Orchestration (Phase 3)
 
 - `master_refresh.sql` - Master orchestration procedures
-- `sql_agent_job.sql` - SQL Server Agent job setup
+- `sql_agent.sql` (`sql_agent_job.sql` for Data Standard 4.0.0) - SQL Server
+  Agent job setup
 
 ### Deployment
 
@@ -81,7 +83,8 @@ If you prefer manual execution, run each SQL file in this order:
 
 1. Foundation: `00_setup.sql`, `01_descriptors.sql`, `02_descriptorMappings.sql`
 2. Core (includes tables and indexes): `academic_sessions.sql`, `orgs.sql`, `courses.sql`, `classes.sql`, `demographics.sql`, `users.sql`, `enrollments.sql`
-3. Orchestration: `master_refresh.sql`, `sql_agent_job.sql`
+3. Orchestration: `master_refresh.sql`, `sql_agent.sql` (`sql_agent_job.sql` for
+   Data Standard 4.0.0)
 
 ### 2. Populate Data Tables
 
@@ -108,7 +111,8 @@ EXEC oneroster12.sp_refresh_status;
 
 ### 3. Monitor Automated Refreshes
 
-The system automatically refreshes every 15 minutes via SQL Server Agent job:
+The SQL Server Agent job `OneRoster 1.2 Daily Refresh` refreshes all tables once
+a day at 02:00 (see [Refresh schedule](#refresh-schedule)):
 
 ```sql
 -- Check job status
@@ -180,13 +184,13 @@ SELECT 'demographics', COUNT(*) FROM oneroster12.demographics;
 
 ```sql
 -- Start job manually
-EXEC msdb.dbo.sp_start_job @job_name = 'OneRoster Data Refresh';
+EXEC msdb.dbo.sp_start_job @job_name = 'OneRoster 1.2 Daily Refresh';
 
 -- Disable automatic refresh
-EXEC msdb.dbo.sp_update_job @job_name = 'OneRoster Data Refresh', @enabled = 0;
+EXEC msdb.dbo.sp_update_job @job_name = 'OneRoster 1.2 Daily Refresh', @enabled = 0;
 
 -- Enable automatic refresh
-EXEC msdb.dbo.sp_update_job @job_name = 'OneRoster Data Refresh', @enabled = 1;
+EXEC msdb.dbo.sp_update_job @job_name = 'OneRoster 1.2 Daily Refresh', @enabled = 1;
 
 -- View job history
 SELECT 
@@ -201,7 +205,7 @@ SELECT
     h.message
 FROM msdb.dbo.sysjobhistory h
 JOIN msdb.dbo.sysjobs j ON h.job_id = j.job_id
-WHERE j.name = 'OneRoster Data Refresh'
+WHERE j.name = 'OneRoster 1.2 Daily Refresh'
 ORDER BY h.run_date DESC, h.run_time DESC;
 ```
 
@@ -382,22 +386,56 @@ security. An unrecognised value is ignored and the secure default applies.
 
 ## Customization
 
+### Refresh Schedule
+
+The orchestration script creates the job `OneRoster 1.2 Daily Refresh` with one
+schedule, `OneRoster 1.2 Daily Refresh - Daily 2AM`, which runs
+`oneroster12.sp_refresh_all` once a day at 02:00 in the SQL Server's local time.
+
+Once a day is the intended default. On SQL Server each refresh rebuilds every
+OneRoster table from the ODS: the data is loaded into a staging table, then the
+target table is truncated and reloaded from it. That costs more than refreshing
+the PostgreSQL materialized views (the PostgreSQL examples refresh every 15
+minutes with `PGBOSS_CRON`).
+
+**What API clients see:** the API serves the OneRoster tables, not the ODS
+directly, so a change made through the Ed-Fi ODS/API appears in OneRoster
+responses only after the next refresh. With the shipped schedule that can take
+up to a day. Run `EXEC oneroster12.sp_refresh_all;` or start the job (see [Job
+Management](#job-management)) to pick up changes sooner.
+
 ### Modifying Refresh Schedule
 
-To change from 15-minute intervals:
+Check how long a full refresh takes on your data (`refresh_history`, see
+[Performance Issues](#performance-issues)) before you run it more often.
+`sp_refresh_all` also skips any run that starts less than 10 minutes after the
+last successful full refresh, so a schedule tighter than that only produces
+skipped runs.
 
 ```sql
--- Update to 30 minutes
-EXEC msdb.dbo.sp_update_schedule 
-    @name = 'OneRoster Refresh Schedule',
-    @freq_subday_interval = 30;
+-- Run once a day at 05:30 instead of 02:00
+EXEC msdb.dbo.sp_update_schedule
+    @name = 'OneRoster 1.2 Daily Refresh - Daily 2AM',
+    @active_start_time = 053000;
 
--- Update to hourly
-EXEC msdb.dbo.sp_update_schedule 
-    @name = 'OneRoster Refresh Schedule',
-    @freq_subday_type = 8,  -- Hours
-    @freq_subday_interval = 1;
+-- Run every 4 hours, starting at midnight
+EXEC msdb.dbo.sp_update_schedule
+    @name = 'OneRoster 1.2 Daily Refresh - Daily 2AM',
+    @freq_subday_type = 8,      -- Hours
+    @freq_subday_interval = 4,
+    @active_start_time = 000000;
+
+-- Optionally rename the schedule to match
+EXEC msdb.dbo.sp_update_schedule
+    @name = 'OneRoster 1.2 Daily Refresh - Daily 2AM',
+    @new_name = 'OneRoster 1.2 Refresh - Every 4 Hours';
 ```
+
+> [!NOTE]
+> Re-running the SQL Server Agent job script (for example, by redeploying with
+> `deploy-mssql.js`) deletes and recreates the job and its schedule, which
+> restores the daily 02:00 default. Re-apply your schedule change after each
+> redeployment.
 
 ### Adding Custom Monitoring
 
@@ -421,7 +459,8 @@ This MSSQL implementation provides equivalent functionality to the PostgreSQL ma
 
 1. **Data Storage**: Tables instead of materialized views
 2. **Refresh Method**: Stored procedures instead of `REFRESH MATERIALIZED VIEW`
-3. **Scheduling**: SQL Server Agent instead of pg-boss
+3. **Scheduling**: SQL Server Agent (daily at 02:00 as shipped) instead of
+   pg-boss
 4. **JSON Handling**: `FOR JSON PATH` instead of `json_build_object()`
 5. **Hashing**: `HASHBYTES('MD5', ...)` instead of `md5()`
 
