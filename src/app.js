@@ -102,15 +102,12 @@ if (correlationIdEnabled) {
 
 // Configurable CORS origins
 const allowedOrigins = process.env.CORS_ORIGINS;
-// Let browser clients read the correlation ID response header.
-const corsExposedHeaders = correlationIdInResponse ? { exposedHeaders: [correlationIdHeaderNames[0]] } : {};
 let corsOptions;
 if (!allowedOrigins) {
-  corsOptions = { origin: true, ...corsExposedHeaders };
+  corsOptions = { origin: true };
 } else {
   const originsArray = allowedOrigins.split(',').map(o => o.trim());
   corsOptions = {
-    ...corsExposedHeaders,
     origin: function (origin, callback) {
       // Allow requests with no origin (curl, postman, server-to-server)
       if (!origin) return callback(null, true);
@@ -121,6 +118,10 @@ if (!allowedOrigins) {
       }
     }
   };
+}
+// Let browser clients read the correlation ID response header.
+if (correlationIdInResponse) {
+  corsOptions.exposedHeaders = [correlationIdHeaderNames[0]];
 }
 app.use(cors(corsOptions));
 app.use(express.json());
