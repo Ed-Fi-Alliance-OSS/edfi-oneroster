@@ -11,6 +11,7 @@
 import { RECOMMENDED_MAX_PAGE_SIZE, parseMaxPageSize } from './paginationLimits.js';
 import { VALID_LEVELS as VALID_LOG_LEVELS, getLogger } from './logger.js';
 import { isSwaggerUiEnabled, isOpenApiMetadataEnabled } from '../config/api-docs.js';
+import { validateCorrelationIdConfig } from '../config/correlation-id-config.js';
 
 const logger = getLogger('EnvValidator');
 
@@ -71,6 +72,10 @@ export function validateEnvironmentVariables() {
   if (isSwaggerUiEnabled() && !isOpenApiMetadataEnabled()) {
     errors.push('ENABLE_SWAGGER_UI cannot be enabled when ENABLE_OPEN_API_METADATA is false; unset ENABLE_SWAGGER_UI or set it to false');
   }
+
+  // CORRELATION_ID_ENABLED / CORRELATION_ID_RESPONSE_HEADER: "true" or "false" if set.
+  // CORRELATION_ID_HEADER_NAMES: comma-separated valid HTTP header names if set.
+  errors.push(...validateCorrelationIdConfig());
 
   // DB_TYPE must be either mssql or postgres
   if (!process.env.DB_TYPE) {

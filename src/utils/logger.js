@@ -6,9 +6,12 @@
 /**
  * Application-wide logger factory.
  * Verbosity is controlled by the LOG_LEVEL environment variable.
+ * Entries written while handling a request carry its correlationId (see
+ * middleware/correlationIdMiddleware.js).
  */
 
 import pino from 'pino';
+import { getCorrelationId } from './requestContext.js';
 
 export const VALID_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'];
 export const DEFAULT_LEVEL = 'info';
@@ -18,8 +21,18 @@ export function resolveLevel() {
   return VALID_LEVELS.includes(configured) ? configured : DEFAULT_LEVEL;
 }
 
+/**
+ * Fields added to every log entry: the current request's correlation ID, when there is one.
+ * Child loggers (getLogger) inherit it.
+ */
+export function requestContextFields() {
+  const correlationId = getCorrelationId();
+  return correlationId ? { correlationId } : {};
+}
+
 export const logger = pino({
   level: resolveLevel(),
+  mixin: requestContextFields,
 });
 
 /**
