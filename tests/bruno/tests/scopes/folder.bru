@@ -16,6 +16,7 @@ docs {
   - `roster.readonly` or `roster-core.readonly` grants every endpoint except `demographics`
   - `roster-demographics.readonly` is the only scope that grants `demographics`
   - a missing scope returns HTTP 403 in the `imsx_*` error envelope
+  - a token with no OneRoster scope at all gets 403 from every endpoint (`no-scope/`)
 
   Each subfolder has one request that gets the scoped token; its tests call
   `runAccessMatrix` from `lib/scope-access.js`, which checks every endpoint against the

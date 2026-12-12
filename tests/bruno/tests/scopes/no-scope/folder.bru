@@ -1,0 +1,23 @@
+meta {
+  name: no-scope
+  seq: 4
+}
+
+auth {
+  mode: inherit
+}
+
+docs {
+  # Token with no scope (ONEROSTER-85)
+
+  One request asks for an LEA token without a `scope` parameter. The ODS issues it
+  with no OneRoster scope, so access must be denied everywhere (default deny).
+  `runAccessMatrix` (in `lib/scope-access.js`) checks that the token holds no
+  OneRoster scope, then calls every endpoint in `lib/access-matrix.js` with it and
+  expects HTTP 403 in the `imsx_*` error envelope, with no data, from each one.
+
+  Each endpoint is its own named test, e.g. `no scope › users → 403`. The request
+  leaves out `scope` rather than sending an unknown one: the ODS rejects an unknown
+  scope with 400 `invalid_scope`, so that request would never reach the OneRoster API.
+  The token is only used inside the request, so `lea-odsApiToken` is left untouched.
+}
