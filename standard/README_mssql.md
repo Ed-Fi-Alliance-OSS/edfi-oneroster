@@ -401,7 +401,7 @@ minutes with `PGBOSS_CRON`).
 **What API clients see:** the API serves the OneRoster tables, not the ODS
 directly, so a change made through the Ed-Fi ODS/API appears in OneRoster
 responses only after the next refresh. With the shipped schedule that can take
-up to a day. Run `EXEC oneroster12.sp_refresh_all;` or start the job (see [Job
+up to a day. Run `EXEC oneroster12.sp_refresh_all @ForceRefresh = 1;` or start the job (see [Job
 Management](#job-management)) to pick up changes sooner.
 
 ### Modifying Refresh Schedule
