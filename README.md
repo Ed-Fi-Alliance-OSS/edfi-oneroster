@@ -51,6 +51,21 @@ The following GET endpoints are fully implemented:
 | `/ims/oneroster/rostering/v1p2/terms` | Subset of `academicSessions` |
 | `/ims/oneroster/rostering/v1p2/terms/{id}` | — |
 
+A provisional assessment registration service can be added with `ASSESSMENT_ROSTERING_ENABLED=true` (off by
+default; Data Standard 5.2 and later). It follows a draft 1EdTech specification, so its paths, scopes and
+fields may change. See [Assessment registration mappings](docs/design/assessment-rostering-mappings.md).
+
+| Endpoint | Ed-Fi Source |
+|---|---|
+| `/ims/oneroster/assessment-registration/v1p0/assessments` | `assessments` |
+| `/ims/oneroster/assessment-registration/v1p0/assessments/{id}` | — |
+| `/ims/oneroster/assessment-registration/v1p0/assessments/{id}/assessmentOfferings` | — |
+| `/ims/oneroster/assessment-registration/v1p0/assessmentOfferings` | `assessmentAdministrations`, `assessmentAdministrationParticipations` |
+| `/ims/oneroster/assessment-registration/v1p0/assessmentOfferings/{id}` | — |
+| `/ims/oneroster/assessment-registration/v1p0/assessmentOfferings/{id}/assessmentEnrollments` | — |
+| `/ims/oneroster/assessment-registration/v1p0/assessmentEnrollments` | `studentAssessmentRegistrations` |
+| `/ims/oneroster/assessment-registration/v1p0/assessmentEnrollments/{id}` | — |
+
 See the [OneRoster 1.2 specification](https://www.imsglobal.org/spec/oneroster/v1p2) for field definitions and filter syntax.
 
 **Supported query parameters on all list endpoints:**
