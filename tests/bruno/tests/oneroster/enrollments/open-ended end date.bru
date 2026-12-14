@@ -26,21 +26,38 @@ script:pre-request {
 
 tests {
   // An enrollment with no endDate is still active, so endDate>= matches it
-  // (ONEROSTER-160). The seed data has student enrollments without an endDate.
+  // (ONEROSTER-160). The expected set comes from paging through every enrollment,
+  // so the check holds on any data set: the Data Standard 6.1 seed data has
+  // enrollments without an endDate, the 4.0 and 5.2 data sets have none.
+  const { sendRequest } = require('./lib/request.js');
   const enrollments = res.getBody()?.enrollments || [];
   bru.setVar('openEndedEnrollments', enrollments.map(e => ({ sourcedId: e.sourcedId, beginDate: e.beginDate })));
-  console.log("enrollments with no endDate: " + enrollments.length);
+
+  const PAGE_SIZE = Number(bru.getEnvVar('maxPageSize')) || 500;
+  // Safety valve, as in pagination/fetch all pages
+  const MAX_PAGES = 200;
+  const url = `${bru.getEnvVar('oneRosterUrl')}/${bru.getEnvVar('rosterPath')}/enrollments`;
+  const token = bru.getEnvVar('lea-odsApiToken');
+  const undated = [];
+  let pageError = null;
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const response = await sendRequest(bru, { url: `${url}?limit=${PAGE_SIZE}&offset=${page * PAGE_SIZE}`, token });
+    if (response.status !== 200) {
+      pageError = `offset ${page * PAGE_SIZE} returned HTTP ${response.status}`;
+      break;
+    }
+    const rows = response.body?.enrollments || [];
+    undated.push(...rows.filter(e => e.endDate === undefined).map(e => e.sourcedId));
+    if (rows.length < PAGE_SIZE) break;
+  }
+  console.log("enrollments with no endDate: " + undated.length + "; returned by endDate>=: " + enrollments.length);
 
   test("request succeeded", function() {
     expect(res.getStatus()).to.equal(200);
   });
 
-  test("enrollments with no endDate match endDate>=", function() {
-    expect(enrollments.length).to.be.above(0);
-  });
-
-  test("every match has no endDate", function() {
-    const dated = enrollments.filter(e => e.endDate !== undefined).map(e => e.sourcedId);
-    expect(dated, 'enrollments with an endDate').to.deep.equal([]);
+  test("every enrollment with no endDate matches endDate>=", function() {
+    expect(pageError, pageError || '').to.equal(null);
+    expect(enrollments.map(e => e.sourcedId).sort()).to.deep.equal(undated.sort());
   });
 }
