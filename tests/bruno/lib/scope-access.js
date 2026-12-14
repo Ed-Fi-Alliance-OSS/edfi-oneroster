@@ -11,8 +11,8 @@
 //
 // `res` is the token response. The token check lives here too, so every scope set
 // checks its token the same way and a failed token request skips the endpoints.
-// It compares only the OneRoster scopes the token response lists, so `scopes: []`
-// checks a token that holds no OneRoster scope (its `scope` may be missing or empty).
+// The token must hold exactly the requested scopes, so `scopes: []` checks a token
+// that holds no scope (its `scope` is missing or empty).
 // `scopes` are keys of SCOPES in lib/access-matrix.js. It creates one test for the
 // token and one per endpoint in ENDPOINTS, named `<label> › <endpoint> → <status>`.
 
@@ -27,17 +27,15 @@ async function runAccessMatrix(test, expect, bru, { label, scopes, res }) {
   });
   const token = res.getBody()?.access_token;
   const granted = (res.getBody()?.scope || '').split(/\s+/).filter(Boolean);
-  const oneRosterScopes = Object.values(SCOPES);
-  const grantedOneRoster = granted.filter((scope) => oneRosterScopes.includes(scope));
   const tokenOk = res.getStatus() === 200 && typeof token === 'string' && token.length > 0;
 
   const tokenTestName = requested.length > 0
     ? 'token holds only the requested scope'
-    : 'token holds no OneRoster scope';
+    : 'token holds no scope';
   test(`${label} › ${tokenTestName}`, function() {
     expect(res.getStatus(), 'token request HTTP status').to.equal(200);
     expect(token, 'access_token').to.be.a('string').and.not.be.empty;
-    expect([...grantedOneRoster].sort(), `granted OneRoster scopes (token scope: '${res.getBody()?.scope ?? ''}')`)
+    expect([...granted].sort(), `granted scopes (token scope: '${res.getBody()?.scope ?? ''}')`)
       .to.deep.equal([...requested].sort());
   });
 

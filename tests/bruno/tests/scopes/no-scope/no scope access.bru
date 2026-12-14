@@ -20,7 +20,7 @@ body:json {
 
 tests {
   // The request gets a token without asking for a scope; runAccessMatrix checks it
-  // holds no OneRoster scope, then expects 403 from every endpoint in
+  // holds no scope, then expects 403 from every endpoint in
   // lib/access-matrix.js.
   const { runAccessMatrix } = require('./lib/scope-access.js');
   await runAccessMatrix(test, expect, bru, { label: 'no scope', scopes: [], res });

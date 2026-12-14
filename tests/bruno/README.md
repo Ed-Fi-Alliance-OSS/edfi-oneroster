@@ -202,9 +202,9 @@ Each scope subfolder (`roster-readonly/`, `roster-core-readonly/`,
 1. The request asks for an LEA token limited to the scope set. `no-scope/` leaves
    `scope` out of the token request; an unknown scope string would be rejected by
    the ODS with 400 `invalid_scope` and never reach the OneRoster API.
-2. Its tests call `runAccessMatrix`, which checks that the OneRoster scopes in the
-   token response are exactly the requested ones (none, for `no-scope/`), then
-   calls every endpoint in `lib/access-matrix.js` and creates
+2. Its tests call `runAccessMatrix`, which checks that the token holds exactly the
+   requested scopes (none, for `no-scope/`), then calls every endpoint in
+   `lib/access-matrix.js` and creates
    one named test per endpoint, e.g. `roster-demographics.readonly › users → 403`.
    If the token request fails, only the token test is reported and the endpoints
    are skipped.

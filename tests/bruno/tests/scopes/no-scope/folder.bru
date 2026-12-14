@@ -13,7 +13,7 @@ docs {
   One request asks for an LEA token without a `scope` parameter. The ODS issues it
   with no OneRoster scope, so access must be denied everywhere (default deny).
   `runAccessMatrix` (in `lib/scope-access.js`) checks that the token holds no
-  OneRoster scope, then calls every endpoint in `lib/access-matrix.js` with it and
+  scope, then calls every endpoint in `lib/access-matrix.js` with it and
   expects HTTP 403 in the `imsx_*` error envelope, with no data, from each one.
 
   Each endpoint is its own named test, e.g. `no scope › users → 403`. The request
