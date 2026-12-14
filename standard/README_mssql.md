@@ -51,6 +51,7 @@ directory structure.
 ## Prerequisites
 
 - **SQL Server 2016 or later** (required for JSON support)
+- **SQL Server 2019 or later** for assessment rostering (UTF-8 collations hash its sourcedIds), and Data Standard 5.2 or later (the Assessment Registration domain); otherwise `deploy-mssql.js` skips those files and the assessment endpoints answer "not available"
 - **Ed-Fi ODS** with Data Standard 5.0 or later
 - **SQL Server Agent** service running (for automated refreshes)
 - **Database permissions** for creating schemas, tables, procedures, and jobs
@@ -96,6 +97,11 @@ EXEC oneroster12.sp_refresh_classes;
 EXEC oneroster12.sp_refresh_demographics;
 EXEC oneroster12.sp_refresh_users;
 EXEC oneroster12.sp_refresh_enrollments;
+-- Data Standard 5.2 and 6.1, assessment rostering (when deployed)
+EXEC oneroster12.sp_refresh_assessments;
+EXEC oneroster12.sp_refresh_assessmentofferings;
+EXEC oneroster12.sp_refresh_assessmentenrollments;
+EXEC oneroster12.sp_refresh_assessmentauthorgs;
 
 -- Verify data was loaded
 SELECT COUNT(*) FROM oneroster12.orgs;
@@ -105,6 +111,8 @@ SELECT COUNT(*) FROM oneroster12.classes;
 -- Check refresh status (if available)
 EXEC oneroster12.sp_refresh_status;
 ```
+
+**Assessment rostering files.** On Data Standard 5.2 and 6.1 (not 5.0 or 5.1, which have no Assessment Registration tables), a manual deploy also runs `assessments.sql`, `assessment_offerings.sql`, `assessment_enrollments.sql` and `assessment_auth_orgs.sql` after the other core files (SQL Server 2019 or later; `sp_refresh_all` skips them when they aren't deployed). Once deployed they are refreshed whatever `ASSESSMENT_ROSTERING_ENABLED` says, as SQL Server doesn't see that setting. An assessment table that fails to refresh is logged and doesn't stop the others; `sp_refresh_all` raises the error once the rest is done. Leave the four files out of a manual deploy to do without them.
 
 ### 3. Monitor Automated Refreshes
 
