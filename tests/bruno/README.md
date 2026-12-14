@@ -14,9 +14,18 @@ This directory contains Bruno collections and scripts for running end-to-end
 
 - `bruno.json` — Bruno collection root file
 - `tests/` — Bruno test cases for OneRoster endpoints
+- `tests-assessment/` — the provisional assessment rostering endpoints. Not part of `tests/`,
+  which runs with the service off. Needs `ASSESSMENT_ROSTERING_ENABLED=true`, the Grand Bend
+  sample, and a client for school 255901001 (`ASSESSMENT_SCHOOL_KEY` / `ASSESSMENT_SCHOOL_SECRET`),
+  which `create-assessment-clients.py` creates (credentials in the git-ignored
+  `.env.assessment-clients`, mode 600). `run-bruno-ods.ps1 -Folders tests-assessment` runs it on the
+  ODS stack; by hand: `bru run tests-assessment -r --env-file environments/assessment-ods.bru`
 - `environments/` — Bruno environment files (e.g., `ci.bru`)
-- `run-bruno-e2e.ps1` — PowerShell script to automate environment setup, health
-  checks, test execution, and cleanup
+- `run-bruno-ods.ps1` — runs `tests` (and `tests-assessment`) against an ODS stack that is already
+  running, with the credentials from the stack's env file. Use this one locally.
+- `run-bruno-e2e.ps1` — the CI script: sets up the stack, runs the tests, and always ends with
+  `stop-services.ps1 -Purge`, which removes the stack's volumes and images, and it prints the
+  client credentials. Don't point it at a stack you want to keep.
 
 ## How to Run the E2E Tests
 
@@ -91,9 +100,9 @@ If you want to run Bruno tests directly (without the PowerShell script):
 
 ```powershell
 cd tests/bruno
-bru run . --env-file environments/local.bru -r --insecure --sandbox developer
+bru run tests --env-file environments/local.bru -r --insecure --sandbox developer
 # Or, if bru is not installed globally:
-npx bru run . --env-file environments/local.bru -r --insecure --sandbox developer
+npx bru run tests --env-file environments/local.bru -r --insecure --sandbox developer
 ```
 
 `--insecure` accepts the stack's self-signed certificate and `--sandbox developer`
@@ -120,7 +129,7 @@ To use Bruno for API testing against your local environment:
   $env:LEA_SECRET="your-lea-secret"
   # ...set other variables as needed
   cd tests/bruno
-  bru run . --env-file environments/local.bru -r --insecure --sandbox developer
+  bru run tests --env-file environments/local.bru -r --insecure --sandbox developer
   ```
 
 - If you set the values directly in `local.bru`, no environment variables are
