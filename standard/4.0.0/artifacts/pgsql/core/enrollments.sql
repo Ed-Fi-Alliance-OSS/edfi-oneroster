@@ -177,3 +177,6 @@ create index enrollments_sourcedid ON oneroster12.enrollments ("sourcedId");
 -- Authorization filters: org and participant lookups
 create index if not exists enrollments_educationorganizationid on oneroster12.enrollments ("educationOrganizationId");
 create index if not exists enrollments_participantusi on oneroster12.enrollments ("participantUSI");
+
+-- Date filters, e.g. current enrollments (beginDate<='D' AND endDate>='D')
+create index if not exists enrollments_dates on oneroster12.enrollments ("beginDate", "endDate");

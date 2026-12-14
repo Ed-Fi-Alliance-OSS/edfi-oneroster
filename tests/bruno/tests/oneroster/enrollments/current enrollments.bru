@@ -1,0 +1,59 @@
+meta {
+  name: current enrollments
+  type: http
+  seq: 7
+}
+
+get {
+  url: {{oneRosterUrl}}/{{rosterPath}}/enrollments?limit=10000&offset=0&filter={{currentFilter}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{lea-odsApiToken}}
+}
+
+script:pre-request {
+  const token = bru.getEnvVar('lea-odsApiToken');
+  if (!token) {
+    throw new Error('Run the oauth folder to populate accessToken before calling OneRoster endpoints.');
+  }
+
+  const today = new Date().toISOString().slice(0, 10);
+  bru.setVar('currentDate', today);
+  bru.setVar('currentFilter', encodeURIComponent(`beginDate<='${today}' AND endDate>='${today}'`));
+}
+
+tests {
+  // The "current enrollments" filter from ONEROSTER-160: started on or before today
+  // (or no beginDate) and ending on or after today (or no endDate).
+  const today = bru.getVar('currentDate');
+  const enrollments = res.getBody()?.enrollments || [];
+  console.log("current enrollments on " + today + ": " + enrollments.length);
+
+  test("request succeeded", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("every match has started and hasn't ended", function() {
+    const outside = enrollments
+      .filter(e => (e.beginDate !== undefined && e.beginDate > today) || (e.endDate !== undefined && e.endDate < today))
+      .map(e => `${e.sourcedId} (${e.beginDate ?? '-'} to ${e.endDate ?? '-'})`);
+    expect(outside, 'enrollments outside today').to.deep.equal([]);
+  });
+
+  test("every started enrollment with no endDate is included", function() {
+    const openEnded = bru.getVar('openEndedEnrollments');
+    if (!Array.isArray(openEnded)) {
+      console.log("no open-ended baseline available; run 'open-ended end date' first");
+      return;
+    }
+    const returned = new Set(enrollments.map(e => e.sourcedId));
+    const missing = openEnded
+      .filter(e => e.beginDate === undefined || e.beginDate <= today)
+      .map(e => e.sourcedId)
+      .filter(id => !returned.has(id));
+    expect(missing, 'open-ended enrollments missing from the result').to.deep.equal([]);
+  });
+}

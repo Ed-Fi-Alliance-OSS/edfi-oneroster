@@ -1,0 +1,39 @@
+meta {
+  name: invalid date filter value
+  type: http
+  seq: 9
+}
+
+get {
+  url: {{oneRosterUrl}}/{{rosterPath}}/enrollments?limit=1&offset=0&filter={{timestampFilter}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{lea-odsApiToken}}
+}
+
+script:pre-request {
+  const token = bru.getEnvVar('lea-odsApiToken');
+  if (!token) {
+    throw new Error('Run the oauth folder to populate accessToken before calling OneRoster endpoints.');
+  }
+
+  // The views store dates as YYYY-MM-DD text, so a timestamp would compare wrongly.
+  bru.setVar('timestampFilter', encodeURIComponent("endDate>='2026-12-08T00:00:00Z'"));
+}
+
+tests {
+  test("a timestamp on endDate is rejected with 400", function() {
+    expect(res.getStatus()).to.equal(400);
+  });
+
+  test("error uses the imsx envelope", function() {
+    const body = res.getBody();
+    expect(body.imsx_codeMajor).to.equal('failure');
+    expect(body.imsx_severity).to.equal('error');
+    expect(body.imsx_codeMinor).to.equal('invalid_data');
+    expect(body.imsx_description).to.match(/YYYY-MM-DD/);
+  });
+}

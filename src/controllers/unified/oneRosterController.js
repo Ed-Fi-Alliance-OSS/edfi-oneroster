@@ -67,7 +67,11 @@ const configs = {
         allowedFilterFields: ['sourcedId', 'status', 'dateLastModified', 'role', 'primary',
             'beginDate', 'endDate'],
         selectableFields: ['sourcedId', 'status', 'dateLastModified', 'class', 'user', 'school',
-            'role', 'primary', 'beginDate', 'endDate', 'metadata']
+            'role', 'primary', 'beginDate', 'endDate', 'metadata'],
+        // A missing endDate means the enrollment is still active, and a missing beginDate
+        // (DS 4.0 teachers) means it has already started: endDate>=/> and beginDate<=/<
+        // also match those rows. Values on these fields must be YYYY-MM-DD.
+        openEndedDateFields: { endDate: 'upper', beginDate: 'lower' }
     },
     orgs: {
         defaultSortField: '', // Use database natural ordering instead of sourcedId

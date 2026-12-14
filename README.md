@@ -62,6 +62,11 @@ See the [OneRoster 1.2 specification](https://www.imsglobal.org/spec/oneroster/v
 | `filter` | `?filter=familyName='jones'` | Server-side filtering |
 | `fields` | `?fields=givenName,familyName` | Field selection |
 
+On `/enrollments`, a missing `endDate` or `beginDate` counts as an open range, so
+`?filter=beginDate<='2026-12-08' AND endDate>='2026-12-08'` returns the enrollments
+current on that date, including those with no end date. Dates in these filters must
+be `YYYY-MM-DD`.
+
 ## Legal Information
 
 Copyright (c) 2025 1EdTech Consortium, Inc. and contributors.

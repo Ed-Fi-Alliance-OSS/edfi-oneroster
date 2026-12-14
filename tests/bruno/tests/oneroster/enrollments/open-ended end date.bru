@@ -1,0 +1,46 @@
+meta {
+  name: open-ended end date
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{oneRosterUrl}}/{{rosterPath}}/enrollments?limit=10000&offset=0&filter={{openEndedFilter}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{lea-odsApiToken}}
+}
+
+script:pre-request {
+  const token = bru.getEnvVar('lea-odsApiToken');
+  if (!token) {
+    throw new Error('Run the oauth folder to populate accessToken before calling OneRoster endpoints.');
+  }
+
+  // No enrollment ends this late, so only enrollments with no endDate can match.
+  bru.setVar('openEndedFilter', encodeURIComponent("endDate>='9999-12-31'"));
+}
+
+tests {
+  // An enrollment with no endDate is still active, so endDate>= matches it
+  // (ONEROSTER-160). The seed data has student enrollments without an endDate.
+  const enrollments = res.getBody()?.enrollments || [];
+  bru.setVar('openEndedEnrollments', enrollments.map(e => ({ sourcedId: e.sourcedId, beginDate: e.beginDate })));
+  console.log("enrollments with no endDate: " + enrollments.length);
+
+  test("request succeeded", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("enrollments with no endDate match endDate>=", function() {
+    expect(enrollments.length).to.be.above(0);
+  });
+
+  test("every match has no endDate", function() {
+    const dated = enrollments.filter(e => e.endDate !== undefined).map(e => e.sourcedId);
+    expect(dated, 'enrollments with an endDate').to.deep.equal([]);
+  });
+}
