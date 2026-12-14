@@ -255,6 +255,34 @@ encryption on, certificate validated. Against a local SQL Server add
 `DB_TRUST_SERVER_CERTIFICATE=true`; `DB_ENCRYPT=false` disables encryption
 entirely and `DB_SSL_CA=/path/to/ca.pem` supplies an internal CA.
 
+## Assessment authorization matrix
+
+Needs an ODS on Data Standard 5.2 with the assessment artifacts deployed, and a superuser login.
+
+```bash
+ODS_PG="host=localhost;port=5432;username=postgres;password=...;database=EdFi_Ods" \
+  node tests/assessment-auth-matrix.js
+ODS_MSSQL="server=localhost;database=EdFi_Ods;user id=sa;password=...;encrypt=false" \
+  node tests/assessment-auth-matrix.js --engine mssql
+```
+
+The sample stacks don't publish the database port. Run it in a container on the stack's network instead, with
+the database's container name as the host:
+
+```bash
+docker run --rm --network edfioneroster-network -e ODS_PG -v "$PWD":/app:ro -w /app node:24-alpine \
+  node tests/assessment-auth-matrix.js
+```
+
+Loads the synthetic data in `tests/assessment-fixture.js`, checks the rows the assessment views produce
+from it, and then checks what each caller sees through the service's own query and authorization services:
+collections, every fixture record and every sub-collection, for each organization in
+`ASSESSMENT_VISIBILITY`, two pairs, and a caller claiming every published organization. Everything is rolled
+back. On PostgreSQL the views are recreated in a scratch schema, so the real ones aren't locked. On SQL
+Server the `oneroster12.sp_refresh_<table>` procedures run inside the transaction, so readers of `oneroster12`
+wait until it ends: run it against a copy of the ODS. Expected on PostgreSQL: `9 callers, 370/370 checks met
+(fixture values 29/29)`.
+
 ## Development Scripts
 
 ### Deployment Script
