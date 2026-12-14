@@ -11,6 +11,8 @@
 //
 // `res` is the token response. The token check lives here too, so every scope set
 // checks its token the same way and a failed token request skips the endpoints.
+// The token must hold exactly the requested scopes, so `scopes: []` checks a token
+// that holds no scope (its `scope` is missing or empty).
 // `scopes` are keys of SCOPES in lib/access-matrix.js. It creates one test for the
 // token and one per endpoint in ENDPOINTS, named `<label> › <endpoint> → <status>`.
 
@@ -27,10 +29,14 @@ async function runAccessMatrix(test, expect, bru, { label, scopes, res }) {
   const granted = (res.getBody()?.scope || '').split(/\s+/).filter(Boolean);
   const tokenOk = res.getStatus() === 200 && typeof token === 'string' && token.length > 0;
 
-  test(`${label} › token holds only the requested scope`, function() {
+  const tokenTestName = requested.length > 0
+    ? 'token holds only the requested scope'
+    : 'token holds no scope';
+  test(`${label} › ${tokenTestName}`, function() {
     expect(res.getStatus(), 'token request HTTP status').to.equal(200);
     expect(token, 'access_token').to.be.a('string').and.not.be.empty;
-    expect([...granted].sort(), 'granted scopes').to.deep.equal([...requested].sort());
+    expect([...granted].sort(), `granted scopes (token scope: '${res.getBody()?.scope ?? ''}')`)
+      .to.deep.equal([...requested].sort());
   });
 
   // Without a token every endpoint check would fail for the same reason, so the
