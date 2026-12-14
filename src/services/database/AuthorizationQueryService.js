@@ -4,6 +4,7 @@
 // See the LICENSE and NOTICES files in the project root for more information.
 
 import { getLogger } from '../../utils/logger.js';
+import { ASSESSMENT_ENDPOINTS, ASSESSMENT_AUTH_ORGS_VIEW } from '../../config/assessment-rostering.js';
 
 /**
  * Authorization Query Service
@@ -37,12 +38,18 @@ const AUTH_ENDPOINTS = {
   courses: 'courses',
   enrollments: 'enrollments',
   demographics: 'demographics',
-  academicSessions: 'academicsessions'
+  academicSessions: 'academicsessions',
+  ...ASSESSMENT_ENDPOINTS
 };
 
 // Membership set for the full-access short circuit, so an unrecognised endpoint can never
 // take the unfiltered path. Derived from the map above so the two cannot drift apart.
 const AUTH_ENDPOINT_NAMES = new Set(Object.values(AUTH_ENDPOINTS));
+
+// Always filtered: their filter reads organizations the served orgs don't include (the
+// assessmentauthorgs helper keeps a vendor or service center that defines or assigns an
+// assessment), so reaching every served organization doesn't mean the filter excludes nothing.
+const ALWAYS_FILTERED = new Set([AUTH_ENDPOINTS.assessments, AUTH_ENDPOINTS.assessmentOfferings]);
 
 // The organizations this API serves. Every educationOrganizationId carried by a OneRoster
 // resource is one of these, so it is the set the relationship filter can discriminate on.
@@ -201,6 +208,21 @@ class AuthorizationQueryService {
   }
 
   /**
+   * Build a subquery for the education organizations above the caller's: the sources of
+   * hierarchy rows whose target is a claimed ed-org (the RelationshipsWithEdOrgsOnlyInverted
+   * direction). The hierarchy table holds self rows, so the claimed ed-orgs are included.
+   * @param {Array<string>} educationOrganizationIds - Claimed education organization IDs
+   * @returns {Object} Knex subquery selecting ancestor org IDs
+   */
+  buildAncestorOrgIdsQuery(educationOrganizationIds) {
+    return this.knex
+      .withSchema(this.authSchema)
+      .select(AUTH_COLUMNS.sourceOrgId)
+      .from(AUTH_TABLES.orgToOrg)
+      .whereIn(AUTH_COLUMNS.targetOrgId, educationOrganizationIds);
+  }
+
+  /**
    * Build authorization filter for organizations
    * Returns SQL WHERE clause to filter orgs table
    */
@@ -305,12 +327,7 @@ class AuthorizationQueryService {
     * allowing schools to read district-level course records while preventing access
     * to data owned by other schools or districts.
     */
-    const courseSourceOrgQuery = () =>
-      this.knex
-        .withSchema(this.authSchema)
-        .select(AUTH_COLUMNS.sourceOrgId)
-        .from(AUTH_TABLES.orgToOrg)
-        .whereIn(AUTH_COLUMNS.targetOrgId, educationOrganizationIds);
+    const courseSourceOrgQuery = () => this.buildAncestorOrgIdsQuery(educationOrganizationIds);
 
     return {
       apply: query =>
@@ -415,12 +432,7 @@ class AuthorizationQueryService {
     * The parent EducationOrganizationId is derived from the authorized
     * EducationOrganizationId so schools can read district-level school year records
     */
-    const schoolYearSourceOrgQuery = () =>
-      this.knex
-        .withSchema(this.authSchema)
-        .select(AUTH_COLUMNS.sourceOrgId)
-        .from(AUTH_TABLES.orgToOrg)
-        .whereIn(AUTH_COLUMNS.targetOrgId, educationOrganizationIds);
+    const schoolYearSourceOrgQuery = () => this.buildAncestorOrgIdsQuery(educationOrganizationIds);
 
     return {
       apply: query =>
@@ -441,6 +453,134 @@ class AuthorizationQueryService {
                 });
             });
         })
+    };
+  }
+
+  /**
+   * Build authorization filter for assessment enrollments (Ed-Fi StudentAssessmentRegistration)
+   *
+   * The student branch of the enrollments filter: the registration's school is at or below a
+   * claimed ed-org, and the student is related to one. The testing and reporting organizations
+   * on a registration never widen access, so a testing vendor's ed-org can't see a district's
+   * students. educationOrganizationId is the school of the registration's StudentSchoolAssociation.
+   */
+  async buildAssessmentEnrollmentAuthorizationFilter(educationOrganizationIds) {
+    const accessibleOrgIds = this.buildAccessibleOrgIdsQuery(educationOrganizationIds);
+
+    if (!accessibleOrgIds) {
+      return null;
+    }
+
+    const studentAuthQuery = () =>
+      this.knex
+        .withSchema(this.authSchema)
+        .select(AUTH_COLUMNS.studentUsi)
+        .from(AUTH_TABLES.orgToStudent)
+        .whereIn(AUTH_COLUMNS.sourceOrgId, educationOrganizationIds);
+
+    const table = ASSESSMENT_ENDPOINTS.assessmentEnrollments;
+
+    return {
+      apply: query =>
+        query
+          .whereIn(`${table}.educationOrganizationId`, accessibleOrgIds)
+          .whereIn(`${table}.participantUSI`, studentAuthQuery())
+    };
+  }
+
+  /**
+   * Build a subquery for the assessments or offerings with an organization in the caller's
+   * reach, read from the assessmentauthorgs helper view: an organization at or below a claimed
+   * ed-org (Down), or above one (Up). Up doesn't count an offering's assigning organization
+   * when the offering has participating organizations: a state-assigned sitting that only
+   * district B takes part in stays out of district A's schools.
+   * @param {string} keyColumn - assessmentKey or assessmentOfferingKey, matched to the view's authorizationKey.
+   *   Not a sourcedId: those ignore case, and PostgreSQL can hold two keys that differ only in case.
+   */
+  buildAssessmentAuthOrgsQuery(keyColumn, educationOrganizationIds) {
+    const helper = () =>
+      this.knex
+        .withSchema(this.schema)
+        .select(`${ASSESSMENT_AUTH_ORGS_VIEW}.${keyColumn}`)
+        .from(ASSESSMENT_AUTH_ORGS_VIEW)
+        .whereNotNull(`${ASSESSMENT_AUTH_ORGS_VIEW}.${keyColumn}`);
+    const orgId = `${ASSESSMENT_AUTH_ORGS_VIEW}.educationOrganizationId`;
+
+    const down = helper().whereIn(orgId, this.buildAccessibleOrgIdsQuery(educationOrganizationIds));
+    const up = helper()
+      .whereIn(orgId, this.buildAncestorOrgIdsQuery(educationOrganizationIds))
+      .where(role => {
+        role
+          .whereNot(`${ASSESSMENT_AUTH_ORGS_VIEW}.orgRole`, 'assigning')
+          .orWhereNotExists(
+            this.knex
+              .withSchema(this.schema)
+              .select(this.knex.raw('1'))
+              .from(`${ASSESSMENT_AUTH_ORGS_VIEW} as participant`)
+              .where('participant.orgRole', 'participating')
+              .whereColumn('participant.assessmentOfferingKey', `${ASSESSMENT_AUTH_ORGS_VIEW}.assessmentOfferingKey`)
+          );
+      });
+
+    // UNION, not OR: it removes the helper's repeated keys, and both engines plan each side on its own
+    return down.union([up]);
+  }
+
+  /**
+   * Build authorization filter for assessment offerings (Ed-Fi AssessmentAdministration)
+   *
+   * Visible when any of the offering's organizations is at or below a claimed ed-org (the
+   * assigning organization, every participating organization, every school with a registration
+   * on it), or a participating organization is above one. Up matters because a district usually
+   * takes part and its schools sit the test; the assigning organization counts going up only
+   * when nobody is listed as taking part. The registration schools cover an offering assigned by
+   * an organization outside the hierarchy, so every visible enrollment's offering is visible too.
+   */
+  async buildAssessmentOfferingAuthorizationFilter(educationOrganizationIds) {
+    if (!this.buildAccessibleOrgIdsQuery(educationOrganizationIds)) {
+      return null;
+    }
+
+    const table = ASSESSMENT_ENDPOINTS.assessmentOfferings;
+
+    return {
+      apply: query =>
+        query.whereIn(
+          `${table}.authorizationKey`,
+          this.buildAssessmentAuthOrgsQuery('assessmentOfferingKey', educationOrganizationIds)
+        )
+    };
+  }
+
+  /**
+   * Build authorization filter for assessments (Ed-Fi Assessment)
+   *
+   * Ed-Fi authorizes assessment metadata by namespace, not by ed-org, so an assessment with no
+   * defining organization is visible to every caller. Otherwise it is visible when its defining
+   * organization is above or below a claimed ed-org, or an organization of any of its offerings
+   * makes that offering visible (buildAssessmentAuthOrgsQuery). definingEducationOrganizationId is
+   * the Ed-Fi value, kept even when the org GUIDRef is null because the organization isn't one
+   * OneRoster publishes.
+   */
+  async buildAssessmentAuthorizationFilter(educationOrganizationIds) {
+    if (!this.buildAccessibleOrgIdsQuery(educationOrganizationIds)) {
+      return null;
+    }
+
+    const table = ASSESSMENT_ENDPOINTS.assessments;
+
+    return {
+      apply: query =>
+        query.whereIn(
+          `${table}.authorizationKey`,
+          this.buildAssessmentAuthOrgsQuery('assessmentKey', educationOrganizationIds).union([
+            this.knex
+              .withSchema(this.schema)
+              .select('authorizationKey')
+              .from(table)
+              .whereNull('definingEducationOrganizationId')
+          ])
+        )
     };
   }
 
@@ -494,7 +634,8 @@ class AuthorizationQueryService {
     // through to the null return below rather than reaching the pass-through. fullAccess lets
     // callers report that filtering was skipped; apply() keeps the shape uniform for
     // applyAuthorizationFilter.
-    if (AUTH_ENDPOINT_NAMES.has(endpoint) && await this.hasFullEducationOrganizationAccess(educationOrganizationIds)) {
+    if (AUTH_ENDPOINT_NAMES.has(endpoint) && !ALWAYS_FILTERED.has(endpoint) &&
+        await this.hasFullEducationOrganizationAccess(educationOrganizationIds)) {
       return { fullAccess: true, apply: query => query };
     }
 
@@ -519,6 +660,15 @@ class AuthorizationQueryService {
 
       case AUTH_ENDPOINTS.academicSessions:
         return await this.buildAcademicSessionAuthorizationFilter(educationOrganizationIds);
+
+      case AUTH_ENDPOINTS.assessments:
+        return await this.buildAssessmentAuthorizationFilter(educationOrganizationIds);
+
+      case AUTH_ENDPOINTS.assessmentOfferings:
+        return await this.buildAssessmentOfferingAuthorizationFilter(educationOrganizationIds);
+
+      case AUTH_ENDPOINTS.assessmentEnrollments:
+        return await this.buildAssessmentEnrollmentAuthorizationFilter(educationOrganizationIds);
 
       default:
         logger.warn(`No authorization filter defined for endpoint: ${endpoint}`);

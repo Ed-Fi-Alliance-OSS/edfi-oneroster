@@ -79,6 +79,15 @@ export function validateEnvironmentVariables() {
     errors.push('DB_TYPE must be either "mssql" or "postgres"');
   }
 
+  // ASSESSMENT_ROSTERING_ENABLED: If set, must be "true" or "false", matched case-insensitively.
+  // Defaults to disabled. A typo must abort startup rather than silently leave the service off.
+  if (process.env.ASSESSMENT_ROSTERING_ENABLED) {
+    const value = process.env.ASSESSMENT_ROSTERING_ENABLED.trim().toLowerCase();
+    if (value !== 'true' && value !== 'false') {
+      errors.push('ASSESSMENT_ROSTERING_ENABLED must be either "true" or "false" if set');
+    }
+  }
+
 
   const isMultiTenancyEnabled = process.env.MULTITENANCY_ENABLED === 'true';
   const tenantsConfigFromModule = isMultiTenancyEnabled && (process.env.TENANTS_CONFIG_MODULE || '').trim() !== '';

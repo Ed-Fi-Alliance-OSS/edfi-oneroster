@@ -11,6 +11,10 @@ import {
 } from '../config/ods-context-config.js';
 import { getExternalBaseUrl } from '../utils/urlHelper.js';
 import { isSwaggerUiEnabled, isOpenApiMetadataEnabled } from '../config/api-docs.js';
+import { isAssessmentRosteringEnabled, ASSESSMENT_ROSTERING_BASE_PATH } from '../config/assessment-rostering.js';
+
+// The assessment registration service URL, after the rostering one, when that service is enabled
+const ASSESSMENT_ROSTERING_PATH = `/ims/oneroster${ASSESSMENT_ROSTERING_BASE_PATH}/`;
 
 /**
  * Get discovery response with populated URLs
@@ -45,6 +49,11 @@ export function getDiscovery(req, res) {
 
   urls.oauth = populateUrlTemplate(oauthTemplate, tenantId, contextValue, contextConfig);
   urls.dataManagementApi = populateUrlTemplate(apiTemplate, tenantId, contextValue, contextConfig);
+
+  if (isAssessmentRosteringEnabled()) {
+    const assessmentTemplate = buildUrlTemplate(baseUrl, multiTenancyEnabled, contextConfig, ASSESSMENT_ROSTERING_PATH);
+    urls.assessmentRegistrationApi = populateUrlTemplate(assessmentTemplate, tenantId, contextValue, contextConfig);
+  }
 
   const response = {
     version: '1.0.0',

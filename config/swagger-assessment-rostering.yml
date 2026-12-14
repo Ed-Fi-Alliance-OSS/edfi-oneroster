@@ -1,0 +1,1022 @@
+# SPDX-License-Identifier: Apache-2.0
+# Licensed to 1EdTech Consortium, Inc. under one or more agreements.
+# 1EdTech Consortium, Inc. licenses this file to you under the Apache License, Version 2.0.
+# See the LICENSE and NOTICES files in the project root for more information.
+
+# Assessment registration (provisional): merged into config/swagger.yml by
+# src/config/swagger-document.js when ASSESSMENT_ROSTERING_ENABLED is true.
+
+tags:
+  - name: Assessment Registration
+    x-tag-meaning: set
+    description: Provisional. Students registered for assessment sittings, from Ed-Fi assessment
+      registration data (Data Standard 5.2 and later). The 1EdTech specification is a draft, so the
+      base path, the scopes and the fields may change. Served only when ASSESSMENT_ROSTERING_ENABLED
+      is true.
+paths:
+  /ims/oneroster/assessment-registration/v1p0/assessments:
+    get:
+      tags:
+        - Assessment Registration
+      summary: getAssessments
+      description: Return collection of assessments.
+      security:
+        - oauth2_auth:
+            - https://purl.imsglobal.org/spec/or/v1p2/scope/roster-core.readonly
+        - oauth2_auth:
+            - https://purl.imsglobal.org/spec/or/v1p2/scope/roster.readonly
+      parameters:
+        - name: fields
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: filter
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 100
+        - name: offset
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 0
+        - name: sort
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: orderBy
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
+            default: asc
+      responses:
+        "200":
+          description: Return collection of assessments.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  assessments:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/assessment"
+        "404":
+          description: Assessment registration is not available for this data store.
+  /ims/oneroster/assessment-registration/v1p0/assessments/{id}:
+    get:
+      tags:
+        - Assessment Registration
+      summary: getAssessment
+      description: Return specific assessment.
+      security:
+        - oauth2_auth:
+            - https://purl.imsglobal.org/spec/or/v1p2/scope/roster-core.readonly
+        - oauth2_auth:
+            - https://purl.imsglobal.org/spec/or/v1p2/scope/roster.readonly
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: An identifier from [ims/oneroster/assessment-registration/v1p0/assessments]
+          x-source: getAssessments
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Return specific assessment.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  assessment:
+                    $ref: "#/components/schemas/assessment"
+        "404":
+          description: Not found, not visible to the caller, or assessment registration is not available for this
+            data store.
+  /ims/oneroster/assessment-registration/v1p0/assessments/{id}/assessmentOfferings:
+    get:
+      tags:
+        - Assessment Registration
+      summary: getAssessmentOfferingsForAssessment
+      description: Return collection of the offerings of an assessment.
+      security:
+        - oauth2_auth:
+            - https://purl.imsglobal.org/spec/or/v1p2/scope/roster-core.readonly
+        - oauth2_auth:
+            - https://purl.imsglobal.org/spec/or/v1p2/scope/roster.readonly
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: An identifier from [ims/oneroster/assessment-registration/v1p0/assessments]
+          x-source: getAssessments
+          schema:
+            type: string
+        - name: fields
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: filter
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 100
+        - name: offset
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 0
+        - name: sort
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: orderBy
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
+            default: asc
+      responses:
+        "200":
+          description: Return collection of the offerings of an assessment.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  assessmentOfferings:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/assessmentOffering"
+        "404":
+          description: Assessment registration is not available for this data store, or the parent resource was
+            not found.
+  /ims/oneroster/assessment-registration/v1p0/assessmentOfferings:
+    get:
+      tags:
+        - Assessment Registration
+      summary: getAssessmentOfferings
+      description: Return collection of assessment offerings.
+      security:
+        - oauth2_auth:
+            - https://purl.imsglobal.org/spec/or/v1p2/scope/roster-core.readonly
+        - oauth2_auth:
+            - https://purl.imsglobal.org/spec/or/v1p2/scope/roster.readonly
+      parameters:
+        - name: fields
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: filter
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 100
+        - name: offset
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 0
+        - name: sort
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: orderBy
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
+            default: asc
+      responses:
+        "200":
+          description: Return collection of assessment offerings.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  assessmentOfferings:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/assessmentOffering"
+        "404":
+          description: Assessment registration is not available for this data store.
+  /ims/oneroster/assessment-registration/v1p0/assessmentOfferings/{id}:
+    get:
+      tags:
+        - Assessment Registration
+      summary: getAssessmentOffering
+      description: Return specific assessment offering.
+      security:
+        - oauth2_auth:
+            - https://purl.imsglobal.org/spec/or/v1p2/scope/roster-core.readonly
+        - oauth2_auth:
+            - https://purl.imsglobal.org/spec/or/v1p2/scope/roster.readonly
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: An identifier from [ims/oneroster/assessment-registration/v1p0/assessmentOfferings]
+          x-source: getAssessmentOfferings
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Return specific assessment offering.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  assessmentOffering:
+                    $ref: "#/components/schemas/assessmentOffering"
+        "404":
+          description: Not found, not visible to the caller, or assessment registration is not available for this
+            data store.
+  /ims/oneroster/assessment-registration/v1p0/assessmentOfferings/{id}/assessmentEnrollments:
+    get:
+      tags:
+        - Assessment Registration
+      summary: getAssessmentEnrollmentsForOffering
+      description: Return collection of the enrollments on an assessment offering.
+      security:
+        - oauth2_auth:
+            - https://purl.imsglobal.org/spec/or/v1p2/scope/roster-core.readonly
+        - oauth2_auth:
+            - https://purl.imsglobal.org/spec/or/v1p2/scope/roster.readonly
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: An identifier from [ims/oneroster/assessment-registration/v1p0/assessmentOfferings]
+          x-source: getAssessmentOfferings
+          schema:
+            type: string
+        - name: fields
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: filter
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 100
+        - name: offset
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 0
+        - name: sort
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: orderBy
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
+            default: asc
+      responses:
+        "200":
+          description: Return collection of the enrollments on an assessment offering.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  assessmentEnrollments:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/assessmentEnrollment"
+        "404":
+          description: Assessment registration is not available for this data store, or the parent resource was
+            not found.
+  /ims/oneroster/assessment-registration/v1p0/assessmentEnrollments:
+    get:
+      tags:
+        - Assessment Registration
+      summary: getAssessmentEnrollments
+      description: Return collection of assessment enrollments.
+      security:
+        - oauth2_auth:
+            - https://purl.imsglobal.org/spec/or/v1p2/scope/roster-core.readonly
+        - oauth2_auth:
+            - https://purl.imsglobal.org/spec/or/v1p2/scope/roster.readonly
+      parameters:
+        - name: fields
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: filter
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 100
+        - name: offset
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 0
+        - name: sort
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: orderBy
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
+            default: asc
+      responses:
+        "200":
+          description: Return collection of assessment enrollments.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  assessmentEnrollments:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/assessmentEnrollment"
+        "404":
+          description: Assessment registration is not available for this data store.
+  /ims/oneroster/assessment-registration/v1p0/assessmentEnrollments/{id}:
+    get:
+      tags:
+        - Assessment Registration
+      summary: getAssessmentEnrollment
+      description: Return specific assessment enrollment.
+      security:
+        - oauth2_auth:
+            - https://purl.imsglobal.org/spec/or/v1p2/scope/roster-core.readonly
+        - oauth2_auth:
+            - https://purl.imsglobal.org/spec/or/v1p2/scope/roster.readonly
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: An identifier from [ims/oneroster/assessment-registration/v1p0/assessmentEnrollments]
+          x-source: getAssessmentEnrollments
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Return specific assessment enrollment.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  assessmentEnrollment:
+                    $ref: "#/components/schemas/assessmentEnrollment"
+        "404":
+          description: Not found, not visible to the caller, or assessment registration is not available for this
+            data store.
+components:
+  schemas:
+    assessment:
+      type: object
+      required:
+        - sourcedId
+        - status
+        - dateLastModified
+        - title
+        - identifier
+      properties:
+        sourcedId:
+          description: 9877728989-ABF-0001
+          type: string
+        status:
+          description: active
+          type: string
+          enum:
+            - active
+            - tobedeleted
+        dateLastModified:
+          description: 2012-04-23T18:25:43.511Z
+          type: string
+          format: date-time
+        metadata:
+          description: Ed-Fi values with no OneRoster field, under metadata.edfi. A value Ed-Fi doesn't have is
+            left out.
+          type: object
+          properties:
+            edfi:
+              type: object
+              required:
+                - resource
+                - naturalKey
+              properties:
+                resource:
+                  description: The Ed-Fi API resource the record comes from.
+                  type: string
+                  enum:
+                    - assessments
+                naturalKey:
+                  description: The Ed-Fi natural key of the Assessment.
+                  type: object
+                  required:
+                    - namespace
+                    - assessmentIdentifier
+                  properties:
+                    namespace:
+                      description: uri://ed-fi.org/Assessment
+                      type: string
+                    assessmentIdentifier:
+                      description: ACT-ABW
+                      type: string
+                educationOrganizationId:
+                  description: The Ed-Fi id of the defining organization. 255901
+                  type: integer
+                assessmentFamily:
+                  description: Ed-Fi Assessment.assessmentFamily
+                  type: string
+                assessmentForm:
+                  description: Ed-Fi Assessment.assessmentForm
+                  type: string
+                revisionDate:
+                  description: 2021-07-01
+                  type: string
+                  format: date
+                adaptiveAssessment:
+                  description: Ed-Fi Assessment.adaptiveAssessment
+                  type: boolean
+        title:
+          description: Ed-Fi Assessment.assessmentTitle
+          type: string
+        identifier:
+          description: Ed-Fi Assessment.assessmentIdentifier (60 characters on Data Standard 5.2, 120 on 6.1)
+          type: string
+          maxLength: 120
+        version:
+          description: Ed-Fi Assessment.assessmentVersion
+          type: string
+        category:
+          description: Code value of the Ed-Fi assessment category descriptor
+          type: string
+        subjects:
+          description: Code values of the academic subject descriptors. Empty when there are none.
+          type: array
+          items:
+            type: string
+        grades:
+          description: Assessed grade levels, mapped as for users.grades. Empty when there are none.
+          type: array
+          items:
+            type: string
+        org:
+          description: The defining organization ("Defined by"). Absent when Ed-Fi has none, or when it is not
+            an organization OneRoster publishes; its Ed-Fi id is then in metadata.
+          type: object
+          nullable: true
+          required:
+            - href
+            - sourcedId
+            - type
+          properties:
+            href:
+              description: /../../rostering/v1p2/orgs/9877728989-ABF-0001
+              type: string
+            sourcedId:
+              description: 9877728989-ABF-0001
+              type: string
+            type:
+              description: org
+              type: string
+              enum:
+                - org
+        course:
+          description: Linked course. Ed-Fi has no source, so absent in this version.
+          type: object
+          nullable: true
+          required:
+            - href
+            - sourcedId
+            - type
+          properties:
+            href:
+              description: /../../rostering/v1p2/courses/9877728989-ABF-0001
+              type: string
+            sourcedId:
+              description: 9877728989-ABF-0001
+              type: string
+            type:
+              description: course
+              type: string
+              enum:
+                - course
+        schoolYear:
+          description: School year. Ed-Fi has no source, so absent in this version.
+          type: object
+          nullable: true
+          required:
+            - href
+            - sourcedId
+            - type
+          properties:
+            href:
+              description: /../../rostering/v1p2/academicSessions/9877728989-ABF-0001
+              type: string
+            sourcedId:
+              description: 9877728989-ABF-0001
+              type: string
+            type:
+              description: academicSession
+              type: string
+              enum:
+                - academicSession
+    assessmentOffering:
+      type: object
+      required:
+        - sourcedId
+        - status
+        - dateLastModified
+        - title
+        - assessment
+        - terms
+      properties:
+        sourcedId:
+          description: 9877728989-ABF-0001
+          type: string
+        status:
+          description: active
+          type: string
+          enum:
+            - active
+            - tobedeleted
+        dateLastModified:
+          description: 2012-04-23T18:25:43.511Z
+          type: string
+          format: date-time
+        metadata:
+          description: Ed-Fi values with no OneRoster field, under metadata.edfi. A value Ed-Fi doesn't have is
+            left out.
+          type: object
+          properties:
+            edfi:
+              type: object
+              required:
+                - resource
+                - naturalKey
+              properties:
+                resource:
+                  description: The Ed-Fi API resource the record comes from.
+                  type: string
+                  enum:
+                    - assessmentAdministrations
+                naturalKey:
+                  description: The Ed-Fi natural key of the AssessmentAdministration.
+                  type: object
+                  required:
+                    - namespace
+                    - assessmentIdentifier
+                    - assigningEducationOrganizationId
+                    - administrationIdentifier
+                  properties:
+                    namespace:
+                      description: uri://ed-fi.org/Assessment
+                      type: string
+                    assessmentIdentifier:
+                      description: ACT-ABW
+                      type: string
+                    assigningEducationOrganizationId:
+                      description: The Ed-Fi id of the assigning organization. 255901
+                      type: integer
+                    administrationIdentifier:
+                      description: Central Texas Assessment Institute (CTAI)
+                      type: string
+                participatingEducationOrganizations:
+                  description: The organizations listed as taking part, by Ed-Fi id.
+                  type: array
+                  items:
+                        type: object
+                        required:
+                          - educationOrganizationId
+                        properties:
+                          educationOrganizationId:
+                            description: The Ed-Fi id of the organization. 255901
+                            type: integer
+                          org:
+                            description: Link to the organization. Left out when it is not one OneRoster publishes.
+                            type: object
+                            required:
+                              - href
+                              - sourcedId
+                              - type
+                            properties:
+                              href:
+                                description: /../../rostering/v1p2/orgs/9877728989-ABF-0001
+                                type: string
+                              sourcedId:
+                                description: 9877728989-ABF-0001
+                                type: string
+                              type:
+                                description: org
+                                type: string
+                                enum:
+                                  - org
+                testingPeriods:
+                  description: Each Ed-Fi testing period of the administration, by begin date. startDate and
+                    endDate on the offering span them.
+                  type: array
+                  items:
+                    type: object
+                    required:
+                      - beginDate
+                    properties:
+                      beginDate:
+                        description: 2021-12-01
+                        type: string
+                        format: date
+                      endDate:
+                        description: Left out when the period is open-ended. 2021-12-01
+                        type: string
+                        format: date
+        title:
+          description: Ed-Fi AssessmentAdministration.administrationIdentifier
+          type: string
+        assessment:
+          description: The assessment this offering instantiates.
+          type: object
+          required:
+            - href
+            - sourcedId
+            - type
+          properties:
+            href:
+              description: /assessments/9877728989-ABF-0001
+              type: string
+            sourcedId:
+              description: 9877728989-ABF-0001
+              type: string
+            type:
+              description: assessment
+              type: string
+              enum:
+                - assessment
+        org:
+          description: The assigning organization ("Offered by"). Absent when it is not an organization
+            OneRoster publishes; its Ed-Fi id is then in metadata.
+          type: object
+          nullable: true
+          required:
+            - href
+            - sourcedId
+            - type
+          properties:
+            href:
+              description: /../../rostering/v1p2/orgs/9877728989-ABF-0001
+              type: string
+            sourcedId:
+              description: 9877728989-ABF-0001
+              type: string
+            type:
+              description: org
+              type: string
+              enum:
+                - org
+        startDate:
+          description: Start of the testing window, the earliest begin date of the Ed-Fi administration's
+            periods. Absent when it has none. Each period is listed in metadata.edfi.testingPeriods.
+            2021-12-01
+          type: string
+          format: date
+        endDate:
+          description: End of the testing window, the latest end date of the periods. Absent when there are
+            none, or when any period is open-ended. 2021-12-01
+          type: string
+          format: date
+        class:
+          description: Linked class. Not filled in this version, because Ed-Fi has no source for it.
+          type: object
+          nullable: true
+          required:
+            - href
+            - sourcedId
+            - type
+          properties:
+            href:
+              description: /../../rostering/v1p2/classes/9877728989-ABF-0001
+              type: string
+            sourcedId:
+              description: 9877728989-ABF-0001
+              type: string
+            type:
+              description: class
+              type: string
+              enum:
+                - class
+        terms:
+          description: Linked terms. Always empty in this version, because Ed-Fi has no source for them.
+          type: array
+          items:
+            type: object
+            required:
+              - href
+              - sourcedId
+              - type
+            properties:
+              href:
+                description: /../../rostering/v1p2/academicSessions/9877728989-ABF-0001
+                type: string
+              sourcedId:
+                description: 9877728989-ABF-0001
+                type: string
+              type:
+                description: academicSession
+                type: string
+                enum:
+                  - academicSession
+    assessmentEnrollment:
+      type: object
+      required:
+        - sourcedId
+        - status
+        - dateLastModified
+        - user
+        - assessmentOffering
+        - school
+        - role
+        - registrationStatus
+      properties:
+        sourcedId:
+          description: 9877728989-ABF-0001
+          type: string
+        status:
+          description: active
+          type: string
+          enum:
+            - active
+            - tobedeleted
+        dateLastModified:
+          description: 2012-04-23T18:25:43.511Z
+          type: string
+          format: date-time
+        metadata:
+          description: Ed-Fi values with no OneRoster field, under metadata.edfi. A value Ed-Fi doesn't have is
+            left out.
+          type: object
+          properties:
+            edfi:
+              type: object
+              required:
+                - resource
+                - naturalKey
+              properties:
+                resource:
+                  description: The Ed-Fi API resource the record comes from.
+                  type: string
+                  enum:
+                    - studentAssessmentRegistrations
+                naturalKey:
+                  description: The Ed-Fi natural key of the StudentAssessmentRegistration.
+                  type: object
+                  required:
+                    - namespace
+                    - assessmentIdentifier
+                    - assigningEducationOrganizationId
+                    - administrationIdentifier
+                    - educationOrganizationId
+                    - studentUniqueId
+                  properties:
+                    namespace:
+                      description: uri://ed-fi.org/Assessment
+                      type: string
+                    assessmentIdentifier:
+                      description: ACT-ABW
+                      type: string
+                    assigningEducationOrganizationId:
+                      description: The Ed-Fi id of the assigning organization. 255901
+                      type: integer
+                    administrationIdentifier:
+                      description: Central Texas Assessment Institute (CTAI)
+                      type: string
+                    educationOrganizationId:
+                      description: The Ed-Fi id of the registration's education organization. 255901
+                      type: integer
+                    studentUniqueId:
+                      description: 604827
+                      type: string
+                assessmentGradeLevel:
+                  description: Code value of the grade level descriptor. Eleventh grade
+                  type: string
+                platformType:
+                  description: Code value of the platform type descriptor. Computer-based
+                  type: string
+                testingEducationOrganization:
+                  description: The organization that gives the test, when Ed-Fi has one.
+                  type: object
+                  required:
+                    - educationOrganizationId
+                  properties:
+                    educationOrganizationId:
+                      description: The Ed-Fi id of the organization. 255901
+                      type: integer
+                    org:
+                      description: Link to the organization. Left out when it is not one OneRoster publishes.
+                      type: object
+                      required:
+                        - href
+                        - sourcedId
+                        - type
+                      properties:
+                        href:
+                          description: /../../rostering/v1p2/orgs/9877728989-ABF-0001
+                          type: string
+                        sourcedId:
+                          description: 9877728989-ABF-0001
+                          type: string
+                        type:
+                          description: org
+                          type: string
+                          enum:
+                            - org
+                reportingEducationOrganization:
+                  description: The organization the results are reported for, when Ed-Fi has one.
+                  type: object
+                  required:
+                    - educationOrganizationId
+                  properties:
+                    educationOrganizationId:
+                      description: The Ed-Fi id of the organization. 255901
+                      type: integer
+                    org:
+                      description: Link to the organization. Left out when it is not one OneRoster publishes.
+                      type: object
+                      required:
+                        - href
+                        - sourcedId
+                        - type
+                      properties:
+                        href:
+                          description: /../../rostering/v1p2/orgs/9877728989-ABF-0001
+                          type: string
+                        sourcedId:
+                          description: 9877728989-ABF-0001
+                          type: string
+                        type:
+                          description: org
+                          type: string
+                          enum:
+                            - org
+        user:
+          description: The registered student, as in the users endpoint.
+          type: object
+          required:
+            - href
+            - sourcedId
+            - type
+          properties:
+            href:
+              description: /../../rostering/v1p2/users/9877728989-ABF-0001
+              type: string
+            sourcedId:
+              description: 9877728989-ABF-0001
+              type: string
+            type:
+              description: user
+              type: string
+              enum:
+                - user
+        assessmentOffering:
+          description: The offering the student is registered for.
+          type: object
+          required:
+            - href
+            - sourcedId
+            - type
+          properties:
+            href:
+              description: /assessmentOfferings/9877728989-ABF-0001
+              type: string
+            sourcedId:
+              description: 9877728989-ABF-0001
+              type: string
+            type:
+              description: assessmentOffering
+              type: string
+              enum:
+                - assessmentOffering
+        school:
+          description: The school of the registration's student school association.
+          type: object
+          required:
+            - href
+            - sourcedId
+            - type
+          properties:
+            href:
+              description: /../../rostering/v1p2/orgs/9877728989-ABF-0001
+              type: string
+            sourcedId:
+              description: 9877728989-ABF-0001
+              type: string
+            type:
+              description: org
+              type: string
+              enum:
+                - org
+        class:
+          description: Linked class. Not filled in this version, because an Ed-Fi registration isn't tied to
+            a section.
+          type: object
+          nullable: true
+          required:
+            - href
+            - sourcedId
+            - type
+          properties:
+            href:
+              description: /../../rostering/v1p2/classes/9877728989-ABF-0001
+              type: string
+            sourcedId:
+              description: 9877728989-ABF-0001
+              type: string
+            type:
+              description: class
+              type: string
+              enum:
+                - class
+        role:
+          description: Ed-Fi registers students only, so always student.
+          type: string
+          enum:
+            - student
+        registrationStatus:
+          description: Ed-Fi registrations have no status, so always registered. A registration deleted in
+            Ed-Fi drops out of the collection.
+          type: string
+          enum:
+            - registered
+        beginDate:
+          description: Ed-Fi registrations have no dates, so absent.
+          type: string
+          format: date
+        endDate:
+          description: Ed-Fi registrations have no dates, so absent.
+          type: string
+          format: date
