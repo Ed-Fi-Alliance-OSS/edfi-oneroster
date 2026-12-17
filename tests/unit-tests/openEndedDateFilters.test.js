@@ -3,8 +3,8 @@
 // 1EdTech Consortium, Inc. licenses this file to you under the Apache License, Version 2.0.
 // See the LICENSE and NOTICES files in the project root for more information.
 
-// ONEROSTER-160: on /enrollments a missing endDate (or beginDate) is open-ended, so
-// endDate>=/> and beginDate<=/< also match rows without a value. These tests build
+// ONEROSTER-160: on /enrollments a missing endDate is open-ended, so endDate>=/> also
+// match rows without a value. beginDate is not open-ended. These tests build
 // real queries with knex for both engines, without a database, and check the SQL.
 
 import { describe, test, expect, beforeEach } from '@jest/globals';
@@ -16,7 +16,12 @@ const ENROLLMENTS_CONFIG = {
   allowedFilterFields: ['sourcedId', 'status', 'dateLastModified', 'role', 'primary',
     'beginDate', 'endDate'],
   selectableFields: ['sourcedId', 'role', 'beginDate', 'endDate'],
-  openEndedDateFields: { endDate: 'upper', beginDate: 'lower' }
+  openEndedDateFields: ['endDate'],
+  dateOnlyFilterFields: ['beginDate', 'endDate']
+};
+const ENROLLMENTS_DATE_FIELDS = {
+  openEndedDateFields: ENROLLMENTS_CONFIG.openEndedDateFields,
+  dateOnlyFilterFields: ENROLLMENTS_CONFIG.dateOnlyFilterFields
 };
 
 // academicsessions keeps the default behaviour: no openEndedDateFields
@@ -72,34 +77,28 @@ describe.each([
     expect(result.bindings).toEqual(expect.arrayContaining([255901, '2026-12-08']));
   });
 
-  test('beginDate<= also matches a missing beginDate', async () => {
-    const result = await captureSql(client, 'enrollments', ENROLLMENTS_CONFIG, "beginDate<='2026-12-08'");
-
-    expect(whereOf(result)).toContain(`((${q('beginDate')} <= ? or ${q('beginDate')} is null))`);
-  });
-
-  test('the current-enrollments filter groups each date condition', async () => {
+  test('the current-enrollments filter: only the endDate condition is open-ended', async () => {
     const result = await captureSql(client, 'enrollments', ENROLLMENTS_CONFIG,
       "beginDate<='2026-12-08' AND endDate>='2026-12-08'");
 
     expect(whereOf(result)).toBe(
-      ` where ${q('educationOrganizationId')} in (?) and ((${q('beginDate')} <= ? or ${q('beginDate')} is null)`
+      ` where ${q('educationOrganizationId')} in (?) and (${q('beginDate')} <= ?`
       + ` and (${q('endDate')} >= ? or ${q('endDate')} is null))`
     );
   });
 
-  test('strict comparisons (> and <) are open-ended too', async () => {
+  test('endDate> (strict) is open-ended too', async () => {
     const after = await captureSql(client, 'enrollments', ENROLLMENTS_CONFIG, "endDate>'2026-12-08'");
-    const before = await captureSql(client, 'enrollments', ENROLLMENTS_CONFIG, "beginDate<'2026-12-08'");
 
     expect(whereOf(after)).toContain(`(${q('endDate')} > ? or ${q('endDate')} is null)`);
-    expect(whereOf(before)).toContain(`(${q('beginDate')} < ? or ${q('beginDate')} is null)`);
   });
 
   test.each([
     ["endDate='2026-12-08'", 'endDate', '= ?'],
     ["endDate<'2026-12-08'", 'endDate', '< ?'],
     ["endDate<='2026-12-08'", 'endDate', '<= ?'],
+    ["beginDate<='2026-12-08'", 'beginDate', '<= ?'],
+    ["beginDate<'2026-12-08'", 'beginDate', '< ?'],
     ["beginDate>='2026-12-08'", 'beginDate', '>= ?'],
     ["beginDate>'2026-12-08'", 'beginDate', '> ?'],
     ["beginDate='2026-12-08'", 'beginDate', '= ?']
@@ -144,7 +143,7 @@ describe.each([
   });
 });
 
-describe('date values on open-ended fields', () => {
+describe('date values on enrollment date fields', () => {
   let service;
 
   beforeEach(() => {
@@ -165,7 +164,7 @@ describe('date values on open-ended fields', () => {
     const query = knex({ client: 'pg' }).table('enrollments');
 
     expect(() => service.applyOneRosterFilters(query, filter,
-      ENROLLMENTS_CONFIG.allowedFilterFields, ENROLLMENTS_CONFIG.openEndedDateFields))
+      ENROLLMENTS_CONFIG.allowedFilterFields, ENROLLMENTS_DATE_FIELDS))
       .toThrow(expect.objectContaining({
         code: 'FILTER_VALIDATION_ERROR',
         message: expect.stringMatching(/must be a date in YYYY-MM-DD format/)
@@ -176,7 +175,7 @@ describe('date values on open-ended fields', () => {
     const query = knex({ client: 'pg' }).table('enrollments');
 
     expect(() => service.applyOneRosterFilters(query, filter,
-      ENROLLMENTS_CONFIG.allowedFilterFields, ENROLLMENTS_CONFIG.openEndedDateFields)).not.toThrow();
+      ENROLLMENTS_CONFIG.allowedFilterFields, ENROLLMENTS_DATE_FIELDS)).not.toThrow();
   });
 
   test('date fields on other endpoints keep accepting any value', () => {

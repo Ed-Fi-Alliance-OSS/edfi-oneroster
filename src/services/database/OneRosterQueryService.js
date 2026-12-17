@@ -13,12 +13,9 @@ import { getLogger } from '../../utils/logger.js';
 
 const logger = getLogger('OneRosterQueryService');
 
-// Comparisons that also match a missing value on an open-ended date field: past the
-// end of a range with no end ('upper'), or before the start of one with no start ('lower').
-const OPEN_ENDED_OPERATORS = {
-  upper: ['>', '>='],
-  lower: ['<', '<=']
-};
+// Comparisons that also match a missing value on an open-ended date field: a range with
+// no end is still open, so it lies on or after any date.
+const OPEN_ENDED_OPERATORS = ['>', '>='];
 
 /**
  * Resolve the deployment-configured page-size ceiling
@@ -184,8 +181,10 @@ class OneRosterQueryService {
     // Apply OneRoster filters wrapped in AND group to prevent OR injection bypass
     if (filter) {
       query = query.where(userFilterGroup => {
-        this.applyOneRosterFilters(userFilterGroup, filter, config.allowedFilterFields,
-          config.openEndedDateFields);
+        this.applyOneRosterFilters(userFilterGroup, filter, config.allowedFilterFields, {
+          openEndedDateFields: config.openEndedDateFields,
+          dateOnlyFilterFields: config.dateOnlyFilterFields
+        });
       });
     }
 
@@ -277,14 +276,15 @@ class OneRosterQueryService {
    * Supports: field=value, field!=value, field>value, etc.
    * Logical operators: AND, OR
    *
-   * openEndedDateFields maps a date field to the end of a range it closes, e.g.
-   * { endDate: 'upper', beginDate: 'lower' }. A missing value on such a field means
-   * the range is open on that side, so the comparisons that look past it also match
-   * rows without a value (see applyWhereClause). Values on these fields must be
-   * YYYY-MM-DD, because the views store the dates as YYYY-MM-DD text and compare them
-   * as text.
+   * The last argument holds per-endpoint date settings, both optional:
+   * - openEndedDateFields: end-of-range date fields, e.g. ['endDate']. A missing value
+   *   means the range hasn't ended, so > and >= also match rows without a value (see
+   *   applyWhereClause).
+   * - dateOnlyFilterFields: fields whose filter values must be YYYY-MM-DD, because the
+   *   views store the dates as YYYY-MM-DD text and compare them as text.
    */
-  applyOneRosterFilters(query, filter, allowedFields, openEndedDateFields = null) {
+  applyOneRosterFilters(query, filter, allowedFields,
+    { openEndedDateFields = [], dateOnlyFilterFields = [] } = {}) {
     if (!filter || filter.trim() === '') {
       return query;
     }
@@ -303,26 +303,26 @@ class OneRosterQueryService {
       // Validate filter value
       this.validateFilterValue(value, field);
 
-      const openEndedBound = openEndedDateFields?.[field] ?? null;
-      if (openEndedBound) {
+      if (dateOnlyFilterFields.includes(field)) {
         this.validateDateFilterValue(value, field);
       }
+      const openEnded = openEndedDateFields.includes(field);
 
       // Apply logical operator (AND/OR)
       // All conditions are applied within the parent .where() group to prevent
       // OR conditions from escaping authorization constraints
       if (isFirstClause) {
         // First clause - use where
-        this.applyWhereClause(query, field, operator, value, openEndedBound);
+        this.applyWhereClause(query, field, operator, value, openEnded);
         isFirstClause = false;
       } else {
         // Subsequent clauses - use andWhere or orWhere
         if (logical === 'OR') {
           query.orWhere(subQuery => {
-            this.applyWhereClause(subQuery, field, operator, value, openEndedBound);
+            this.applyWhereClause(subQuery, field, operator, value, openEnded);
           });
         } else {
-          this.applyWhereClause(query, field, operator, value, openEndedBound);
+          this.applyWhereClause(query, field, operator, value, openEnded);
         }
       }
     });
@@ -333,15 +333,14 @@ class OneRosterQueryService {
   /**
    * Apply WHERE clause based on operator
    *
-   * openEndedBound ('upper' or 'lower') marks a field whose missing value means an open
-   * range: an 'upper' field (endDate) with > or >= also matches rows without a value,
-   * and a 'lower' field (beginDate) with < or <= does too. The two conditions are
-   * grouped, so the OR can't escape the surrounding filter or the authorization filter.
+   * openEnded marks an end-of-range field (endDate) whose missing value means the range
+   * hasn't ended: with > or >= it also matches rows without a value. The two conditions
+   * are grouped, so the OR can't escape the surrounding filter or the authorization filter.
    */
-  applyWhereClause(query, field, operator, value, openEndedBound = null) {
-    if (OPEN_ENDED_OPERATORS[openEndedBound]?.includes(operator)) {
-      query.where(openEnded => {
-        openEnded.where(field, operator, value).orWhereNull(field);
+  applyWhereClause(query, field, operator, value, openEnded = false) {
+    if (openEnded && OPEN_ENDED_OPERATORS.includes(operator)) {
+      query.where(group => {
+        group.where(field, operator, value).orWhereNull(field);
       });
       return;
     }
