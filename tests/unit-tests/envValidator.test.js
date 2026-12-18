@@ -32,7 +32,7 @@ describe('envValidator', () => {
     delete process.env.ENABLE_OPEN_API_METADATA;
     delete process.env.CORRELATION_ID_ENABLED;
     delete process.env.CORRELATION_ID_RESPONSE_HEADER;
-    delete process.env.CORRELATION_ID_HEADER_NAMES;
+    delete process.env.CORRELATION_ID_HEADER_NAME;
 
     // Import the module
     const envValidator = await import('../../src/utils/envValidator.js');
@@ -165,22 +165,22 @@ describe('envValidator', () => {
       });
     });
 
-    describe('CORRELATION_ID_HEADER_NAMES validation', () => {
-      const invalidError = 'CORRELATION_ID_HEADER_NAMES must be a comma-separated list of valid HTTP header names';
+    describe('CORRELATION_ID_HEADER_NAME validation', () => {
+      const invalidError = 'CORRELATION_ID_HEADER_NAME must be a valid HTTP header name';
 
-      test.each(['X-Correlation-ID', 'X-Request-ID, traceparent', ' Correlation-ID ,'])(
+      test.each(['correlation-id', 'X-Correlation-ID', ' Correlation-ID '])(
         'should pass with "%s"',
         (value) => {
-          process.env.CORRELATION_ID_HEADER_NAMES = value;
+          process.env.CORRELATION_ID_HEADER_NAME = value;
           const result = validateEnvironmentVariables();
           expect(result.isValid).toBe(true);
         }
       );
 
-      test.each(['X Correlation ID', 'X-Request-ID,Bad:Header', 'X-Id\r\nSet-Cookie'])(
+      test.each(['X Correlation ID', 'X-Request-ID,X-Trace-Id', 'Bad:Header', 'X-Id\r\nSet-Cookie'])(
         'should fail with %j',
         (value) => {
-          process.env.CORRELATION_ID_HEADER_NAMES = value;
+          process.env.CORRELATION_ID_HEADER_NAME = value;
           const result = validateEnvironmentVariables();
           expect(result.isValid).toBe(false);
           expect(result.errors).toContain(invalidError);

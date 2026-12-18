@@ -7,17 +7,16 @@
  * Correlation ID configuration
  *
  * CORRELATION_ID_ENABLED          "true" (default) or "false".
- * CORRELATION_ID_HEADER_NAMES     comma-separated request headers to read the ID from, in
- *                                 priority order. The first one is also the response header.
- *                                 Default: X-Correlation-ID,X-Request-ID,Correlation-ID
+ * CORRELATION_ID_HEADER_NAME      request header to read the ID from, also used for the
+ *                                 response. Default: correlation-id, as in the ODS API.
  * CORRELATION_ID_RESPONSE_HEADER  "true" (default) or "false": whether to echo the ID back.
  *
  * The boolean settings accept only "true" or "false", case-insensitively and ignoring
- * surrounding whitespace; envValidator rejects any other value, and any header name that is
+ * surrounding whitespace; envValidator rejects any other value, and a header name that is
  * not a valid HTTP field name, at startup.
  */
 
-export const DEFAULT_CORRELATION_ID_HEADER_NAMES = ['X-Correlation-ID', 'X-Request-ID', 'Correlation-ID'];
+export const DEFAULT_CORRELATION_ID_HEADER_NAME = 'correlation-id';
 
 // RFC 9110 field-name: a token.
 const HEADER_NAME_PATTERN = /^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/;
@@ -26,8 +25,8 @@ function isEnabled(value) {
   return (value || 'true').trim().toLowerCase() !== 'false';
 }
 
-function parseHeaderNames(value) {
-  return (value || '').split(',').map(name => name.trim()).filter(name => name !== '');
+function configuredHeaderName() {
+  return (process.env.CORRELATION_ID_HEADER_NAME || '').trim();
 }
 
 /**
@@ -47,12 +46,11 @@ export function isCorrelationIdResponseHeaderEnabled() {
 }
 
 /**
- * Request header names to read the correlation ID from, in priority order.
- * @returns {string[]}
+ * Request header to read the correlation ID from, also used for the response.
+ * @returns {string}
  */
-export function getCorrelationIdHeaderNames() {
-  const configured = parseHeaderNames(process.env.CORRELATION_ID_HEADER_NAMES);
-  return configured.length > 0 ? configured : [...DEFAULT_CORRELATION_ID_HEADER_NAMES];
+export function getCorrelationIdHeaderName() {
+  return configuredHeaderName() || DEFAULT_CORRELATION_ID_HEADER_NAME;
 }
 
 /**
@@ -69,10 +67,9 @@ export function validateCorrelationIdConfig() {
       }
     }
   });
-  const invalid = parseHeaderNames(process.env.CORRELATION_ID_HEADER_NAMES)
-    .filter(name => !HEADER_NAME_PATTERN.test(name));
-  if (invalid.length > 0) {
-    errors.push('CORRELATION_ID_HEADER_NAMES must be a comma-separated list of valid HTTP header names');
+  const headerName = configuredHeaderName();
+  if (headerName && !HEADER_NAME_PATTERN.test(headerName)) {
+    errors.push('CORRELATION_ID_HEADER_NAME must be a valid HTTP header name');
   }
   return errors;
 }

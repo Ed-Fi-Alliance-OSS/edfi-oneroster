@@ -6,11 +6,12 @@
 /**
  * Correlation ID middleware
  *
- * Takes the request's correlation ID from the first configured header that carries a valid
- * one, or generates a UUID, then runs the rest of the request inside a request context so
- * every log entry written while handling it includes the ID (see utils/logger.js). The ID is
- * also exposed as req.correlationId and, unless disabled, returned in the first configured
- * header name.
+ * Follows the Ed-Fi ODS API's RequestCorrelationMiddleware, since the two are deployed
+ * together: the ID comes from the configured request header or, only when that header is
+ * absent, from the `correlationId` query parameter. A missing or invalid value gets a
+ * generated UUID. The rest of the request runs inside a request context so every log entry
+ * written while handling it includes the ID (see utils/logger.js). The ID is also exposed as
+ * req.correlationId and, unless disabled, returned in the same header.
  *
  * Mount it before any other middleware so the ID covers the whole request.
  */
@@ -21,60 +22,60 @@ import { getLogger } from '../utils/logger.js';
 
 const logger = getLogger('CorrelationId');
 
-// Accept common ID formats (UUIDs, W3C/X-Ray style IDs) while rejecting anything that could
-// carry log or header injection, or bloat every log line.
-export const MAX_CORRELATION_ID_LENGTH = 128;
-const CORRELATION_ID_PATTERN = /^[A-Za-z0-9._:-]+$/;
+export const CORRELATION_ID_QUERY_PARAMETER = 'correlationId';
+
+// Same limit as the ODS API.
+export const MAX_CORRELATION_ID_LENGTH = 64;
+
+// Printable ASCII. The ODS API accepts anything but control and line-separator characters;
+// non-ASCII is rejected here too because the ID is echoed in a response header.
+const CORRELATION_ID_PATTERN = /^[\x20-\x7E]+$/;
 
 /**
- * Whether a client-supplied correlation ID is acceptable as is.
+ * The client-supplied correlation ID, trimmed, or undefined if it isn't acceptable.
  * @param {*} value
- * @returns {boolean}
+ * @returns {string|undefined}
  */
-export function isValidCorrelationId(value) {
-  return typeof value === 'string'
-    && value.length > 0
-    && value.length <= MAX_CORRELATION_ID_LENGTH
-    && CORRELATION_ID_PATTERN.test(value);
+export function normalizeCorrelationId(value) {
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim();
+  return trimmed.length > 0
+    && trimmed.length <= MAX_CORRELATION_ID_LENGTH
+    && CORRELATION_ID_PATTERN.test(trimmed)
+    ? trimmed
+    : undefined;
 }
 
 /**
  * Builds the middleware.
  * @param {Object} options
- * @param {string[]} options.headerNames - request headers to read, in priority order; the
- *   first is also the response header name
+ * @param {string} options.headerName - request header to read; also the response header
  * @param {boolean} options.includeInResponse - whether to set the response header
  * @returns {Function} Express middleware
  */
-export function createCorrelationIdMiddleware({ headerNames, includeInResponse }) {
-  const requestHeaders = headerNames.map(name => name.toLowerCase());
-  const responseHeader = headerNames[0];
+export function createCorrelationIdMiddleware({ headerName, includeInResponse }) {
+  const requestHeader = headerName.toLowerCase();
 
   return function correlationIdMiddleware(req, res, next) {
-    let correlationId;
-    let rejected = false;
-    for (const header of requestHeaders) {
-      const value = req.headers[header];
-      if (value === undefined) continue;
-      if (isValidCorrelationId(value)) {
-        correlationId = value;
-        break;
-      }
-      rejected = true;
+    // The query parameter is read only when the header is absent; a header that is present
+    // but invalid gets a new ID, as in the ODS API.
+    let supplied = req.headers[requestHeader];
+    if (supplied === undefined) {
+      supplied = req.query?.[CORRELATION_ID_QUERY_PARAMETER];
+      if (Array.isArray(supplied)) supplied = supplied[0];
     }
-    if (!correlationId) {
-      correlationId = randomUUID();
-    }
+    const clientId = normalizeCorrelationId(supplied);
+    const correlationId = clientId ?? randomUUID();
 
     req.correlationId = correlationId;
     if (includeInResponse) {
-      res.setHeader(responseHeader, correlationId);
+      res.setHeader(headerName, correlationId);
     }
 
     runWithRequestContext({ correlationId }, () => {
-      if (rejected) {
+      if (supplied !== undefined && !clientId) {
         // The rejected value itself is not logged: it is client input that failed validation.
-        logger.debug('Ignored an invalid correlation ID header; generated a new ID');
+        logger.debug('Ignored an invalid correlation ID; generated a new ID');
       }
       next();
     });

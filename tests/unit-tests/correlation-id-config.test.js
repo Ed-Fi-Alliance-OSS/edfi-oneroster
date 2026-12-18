@@ -6,8 +6,8 @@
 import { describe, test, expect, beforeEach, afterEach } from '@jest/globals';
 
 import {
-  DEFAULT_CORRELATION_ID_HEADER_NAMES,
-  getCorrelationIdHeaderNames,
+  DEFAULT_CORRELATION_ID_HEADER_NAME,
+  getCorrelationIdHeaderName,
   isCorrelationIdEnabled,
   isCorrelationIdResponseHeaderEnabled,
   validateCorrelationIdConfig,
@@ -20,7 +20,7 @@ describe('correlation-id-config', () => {
     originalEnv = { ...process.env };
     delete process.env.CORRELATION_ID_ENABLED;
     delete process.env.CORRELATION_ID_RESPONSE_HEADER;
-    delete process.env.CORRELATION_ID_HEADER_NAMES;
+    delete process.env.CORRELATION_ID_HEADER_NAME;
   });
 
   afterEach(() => {
@@ -39,21 +39,22 @@ describe('correlation-id-config', () => {
     expect(isOn()).toBe(true);
   });
 
-  test('uses the default header names when CORRELATION_ID_HEADER_NAMES is unset or blank', () => {
-    expect(getCorrelationIdHeaderNames()).toEqual(DEFAULT_CORRELATION_ID_HEADER_NAMES);
-    process.env.CORRELATION_ID_HEADER_NAMES = ' , ';
-    expect(getCorrelationIdHeaderNames()).toEqual(DEFAULT_CORRELATION_ID_HEADER_NAMES);
+  test('defaults to correlation-id, as in the ODS API, when unset or blank', () => {
+    expect(DEFAULT_CORRELATION_ID_HEADER_NAME).toBe('correlation-id');
+    expect(getCorrelationIdHeaderName()).toBe('correlation-id');
+    process.env.CORRELATION_ID_HEADER_NAME = '  ';
+    expect(getCorrelationIdHeaderName()).toBe('correlation-id');
   });
 
-  test('reads a configured list in order, trimming entries', () => {
-    process.env.CORRELATION_ID_HEADER_NAMES = ' X-Request-ID , X-Trace-Id ';
-    expect(getCorrelationIdHeaderNames()).toEqual(['X-Request-ID', 'X-Trace-Id']);
+  test('reads a configured header name, trimmed', () => {
+    process.env.CORRELATION_ID_HEADER_NAME = ' X-Correlation-ID ';
+    expect(getCorrelationIdHeaderName()).toBe('X-Correlation-ID');
   });
 
   test('reports no errors for valid settings', () => {
     process.env.CORRELATION_ID_ENABLED = 'true';
     process.env.CORRELATION_ID_RESPONSE_HEADER = 'false';
-    process.env.CORRELATION_ID_HEADER_NAMES = 'X-Request-ID';
+    process.env.CORRELATION_ID_HEADER_NAME = 'X-Request-ID';
     expect(validateCorrelationIdConfig()).toEqual([]);
   });
 });

@@ -74,7 +74,7 @@ export function validateEnvironmentVariables() {
   }
 
   // CORRELATION_ID_ENABLED / CORRELATION_ID_RESPONSE_HEADER: "true" or "false" if set.
-  // CORRELATION_ID_HEADER_NAMES: comma-separated valid HTTP header names if set.
+  // CORRELATION_ID_HEADER_NAME: a valid HTTP header name if set.
   errors.push(...validateCorrelationIdConfig());
 
   // DB_TYPE must be either mssql or postgres

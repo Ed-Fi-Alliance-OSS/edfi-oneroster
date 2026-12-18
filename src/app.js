@@ -13,7 +13,7 @@ import { createCorrelationIdMiddleware } from './middleware/correlationIdMiddlew
 import {
   isCorrelationIdEnabled,
   isCorrelationIdResponseHeaderEnabled,
-  getCorrelationIdHeaderNames
+  getCorrelationIdHeaderName
 } from './config/correlation-id-config.js';
 import { isMultiTenancyEnabled } from './config/multi-tenancy-config.js';
 import { getOdsContextConfig, buildRoutePattern } from './config/ods-context-config.js';
@@ -90,10 +90,10 @@ app.set('trust proxy', trustProxyEnabled);
 // middleware below, carries the ID.
 const correlationIdEnabled = isCorrelationIdEnabled();
 const correlationIdInResponse = correlationIdEnabled && isCorrelationIdResponseHeaderEnabled();
-const correlationIdHeaderNames = getCorrelationIdHeaderNames();
+const correlationIdHeaderName = getCorrelationIdHeaderName();
 if (correlationIdEnabled) {
   app.use(createCorrelationIdMiddleware({
-    headerNames: correlationIdHeaderNames,
+    headerName: correlationIdHeaderName,
     includeInResponse: correlationIdInResponse,
   }));
 } else {
@@ -121,7 +121,7 @@ if (!allowedOrigins) {
 }
 // Let browser clients read the correlation ID response header.
 if (correlationIdInResponse) {
-  corsOptions.exposedHeaders = [correlationIdHeaderNames[0]];
+  corsOptions.exposedHeaders = [correlationIdHeaderName];
 }
 app.use(cors(corsOptions));
 app.use(express.json());
