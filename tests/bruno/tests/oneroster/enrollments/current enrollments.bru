@@ -26,8 +26,7 @@ script:pre-request {
 }
 
 tests {
-  // The "current enrollments" filter from ONEROSTER-160: started on or before today
-  // and ending on or after today (or no endDate). A missing beginDate doesn't match.
+  // Started on or before today, and ending on or after today or no endDate.
   const today = bru.getVar('currentDate');
   const enrollments = res.getBody()?.enrollments || [];
   console.log("current enrollments on " + today + ": " + enrollments.length);

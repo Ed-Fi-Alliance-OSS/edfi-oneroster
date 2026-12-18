@@ -13,8 +13,8 @@ import { getLogger } from '../../utils/logger.js';
 
 const logger = getLogger('OneRosterQueryService');
 
-// Comparisons that also match a missing value on an open-ended date field: a range with
-// no end is still open, so it lies on or after any date.
+// On an open-ended date field (endDate), a missing value means the range hasn't ended,
+// so these comparisons also match it.
 const OPEN_ENDED_OPERATORS = ['>', '>='];
 
 /**
@@ -276,12 +276,9 @@ class OneRosterQueryService {
    * Supports: field=value, field!=value, field>value, etc.
    * Logical operators: AND, OR
    *
-   * The last argument holds per-endpoint date settings, both optional:
-   * - openEndedDateFields: end-of-range date fields, e.g. ['endDate']. A missing value
-   *   means the range hasn't ended, so > and >= also match rows without a value (see
-   *   applyWhereClause).
-   * - dateOnlyFilterFields: fields whose filter values must be YYYY-MM-DD, because the
-   *   views store the dates as YYYY-MM-DD text and compare them as text.
+   * Last argument, both optional:
+   * - openEndedDateFields: fields where > and >= also match a missing value (see applyWhereClause).
+   * - dateOnlyFilterFields: fields whose values must be YYYY-MM-DD (see validateDateFilterValue).
    */
   applyOneRosterFilters(query, filter, allowedFields,
     { openEndedDateFields = [], dateOnlyFilterFields = [] } = {}) {
@@ -333,9 +330,8 @@ class OneRosterQueryService {
   /**
    * Apply WHERE clause based on operator
    *
-   * openEnded marks an end-of-range field (endDate) whose missing value means the range
-   * hasn't ended: with > or >= it also matches rows without a value. The two conditions
-   * are grouped, so the OR can't escape the surrounding filter or the authorization filter.
+   * openEnded: with > or >=, also match a missing value. The OR is grouped so it can't
+   * escape the surrounding filter or the authorization filter.
    */
   applyWhereClause(query, field, operator, value, openEnded = false) {
     if (openEnded && OPEN_ENDED_OPERATORS.includes(operator)) {
@@ -424,9 +420,8 @@ class OneRosterQueryService {
   }
 
   /**
-   * Reject a date filter value that isn't a YYYY-MM-DD calendar date. The views store
-   * dates as YYYY-MM-DD text, so any other form (a timestamp, for example) would
-   * compare incorrectly instead of failing.
+   * Reject a value that isn't a YYYY-MM-DD calendar date. The views store dates as
+   * YYYY-MM-DD text, so a timestamp would compare incorrectly.
    */
   validateDateFilterValue(value, field) {
     const stringValue = String(value);

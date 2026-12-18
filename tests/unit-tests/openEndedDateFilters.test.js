@@ -3,9 +3,8 @@
 // 1EdTech Consortium, Inc. licenses this file to you under the Apache License, Version 2.0.
 // See the LICENSE and NOTICES files in the project root for more information.
 
-// ONEROSTER-160: on /enrollments a missing endDate is open-ended, so endDate>=/> also
-// match rows without a value. beginDate is not open-ended. These tests build
-// real queries with knex for both engines, without a database, and check the SQL.
+// ONEROSTER-160: open-ended endDate filters on /enrollments. Builds real queries with
+// knex for both engines, without a database, and checks the SQL.
 
 import { describe, test, expect, beforeEach } from '@jest/globals';
 import knex from 'knex';

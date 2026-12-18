@@ -24,8 +24,7 @@ script:pre-request {
 }
 
 tests {
-  // Only endDate>= and endDate> treat a missing endDate as open-ended; endDate<= is
-  // unchanged and matches only enrollments that have an endDate.
+  // endDate<= doesn't match a missing endDate.
   const enrollments = res.getBody()?.enrollments || [];
 
   test("request succeeded", function() {

@@ -25,10 +25,8 @@ script:pre-request {
 }
 
 tests {
-  // An enrollment with no endDate is still active, so endDate>= matches it
-  // (ONEROSTER-160). The expected set comes from paging through every enrollment,
-  // so the check holds on any data set: the Data Standard 6.1 seed data has
-  // enrollments without an endDate, the 4.0 and 5.2 data sets have none.
+  // Expected set comes from paging through every enrollment, so this holds on any data
+  // set (only the DS 6.1 seed data has enrollments without an endDate).
   const { sendRequest } = require('./lib/request.js');
   const enrollments = res.getBody()?.enrollments || [];
   bru.setVar('openEndedEnrollments', enrollments.map(e => ({ sourcedId: e.sourcedId, beginDate: e.beginDate })));

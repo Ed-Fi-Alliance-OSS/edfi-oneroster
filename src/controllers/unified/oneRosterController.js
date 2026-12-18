@@ -68,9 +68,8 @@ const configs = {
             'beginDate', 'endDate'],
         selectableFields: ['sourcedId', 'status', 'dateLastModified', 'class', 'user', 'school',
             'role', 'primary', 'beginDate', 'endDate', 'metadata'],
-        // A missing endDate means the enrollment is still active, so endDate>=/> also
-        // match those rows. beginDate is not open-ended: a missing beginDate (DS 4.0
-        // teachers) means the start is unknown. Values on both must be YYYY-MM-DD.
+        // endDate>=/> also match a missing endDate (still active); beginDate isn't open-ended.
+        // Both must be YYYY-MM-DD.
         openEndedDateFields: ['endDate'],
         dateOnlyFilterFields: ['beginDate', 'endDate']
     },
