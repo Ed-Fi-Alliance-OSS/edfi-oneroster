@@ -5,7 +5,8 @@
 
 import { describe, test, expect, beforeEach, afterEach } from '@jest/globals';
 
-import { resolveLevel, getLogger, DEFAULT_LEVEL, VALID_LEVELS } from '../../src/utils/logger.js';
+import { resolveLevel, getLogger, requestContextFields, DEFAULT_LEVEL, VALID_LEVELS } from '../../src/utils/logger.js';
+import { runWithRequestContext } from '../../src/utils/requestContext.js';
 
 describe('logger', () => {
   let originalEnv;
@@ -38,6 +39,18 @@ describe('logger', () => {
     test('falls back to "info" for an unrecognized value', () => {
       process.env.LOG_LEVEL = 'verbose';
       expect(resolveLevel()).toBe(DEFAULT_LEVEL);
+    });
+  });
+
+  describe('requestContextFields', () => {
+    test('adds nothing outside a request', () => {
+      expect(requestContextFields()).toEqual({});
+    });
+
+    test('adds the correlation ID inside a request context', () => {
+      runWithRequestContext({ correlationId: 'abc-123' }, () => {
+        expect(requestContextFields()).toEqual({ correlationId: 'abc-123' });
+      });
     });
   });
 
