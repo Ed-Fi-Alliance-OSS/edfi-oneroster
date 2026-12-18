@@ -67,7 +67,11 @@ const configs = {
         allowedFilterFields: ['sourcedId', 'status', 'dateLastModified', 'role', 'primary',
             'beginDate', 'endDate'],
         selectableFields: ['sourcedId', 'status', 'dateLastModified', 'class', 'user', 'school',
-            'role', 'primary', 'beginDate', 'endDate', 'metadata']
+            'role', 'primary', 'beginDate', 'endDate', 'metadata'],
+        // endDate>=/> also match a missing endDate (still active); beginDate isn't open-ended.
+        // Both must be YYYY-MM-DD.
+        openEndedDateFields: ['endDate'],
+        dateOnlyFilterFields: ['beginDate', 'endDate']
     },
     orgs: {
         defaultSortField: '', // Use database natural ordering instead of sourcedId

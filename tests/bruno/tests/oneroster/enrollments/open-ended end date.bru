@@ -1,0 +1,61 @@
+meta {
+  name: open-ended end date
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{oneRosterUrl}}/{{rosterPath}}/enrollments?limit=10000&offset=0&filter={{openEndedFilter}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{lea-odsApiToken}}
+}
+
+script:pre-request {
+  const token = bru.getEnvVar('lea-odsApiToken');
+  if (!token) {
+    throw new Error('Run the oauth folder to populate accessToken before calling OneRoster endpoints.');
+  }
+
+  // No enrollment ends this late, so only enrollments with no endDate can match.
+  bru.setVar('openEndedFilter', encodeURIComponent("endDate>='9999-12-31'"));
+}
+
+tests {
+  // Expected set comes from paging through every enrollment, so this holds on any data
+  // set (only the DS 6.1 seed data has enrollments without an endDate).
+  const { sendRequest } = require('./lib/request.js');
+  const enrollments = res.getBody()?.enrollments || [];
+  bru.setVar('openEndedEnrollments', enrollments.map(e => ({ sourcedId: e.sourcedId, beginDate: e.beginDate })));
+
+  const PAGE_SIZE = Number(bru.getEnvVar('maxPageSize')) || 500;
+  // Safety valve, as in pagination/fetch all pages
+  const MAX_PAGES = 200;
+  const url = `${bru.getEnvVar('oneRosterUrl')}/${bru.getEnvVar('rosterPath')}/enrollments`;
+  const token = bru.getEnvVar('lea-odsApiToken');
+  const undated = [];
+  let pageError = null;
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const response = await sendRequest(bru, { url: `${url}?limit=${PAGE_SIZE}&offset=${page * PAGE_SIZE}`, token });
+    if (response.status !== 200) {
+      pageError = `offset ${page * PAGE_SIZE} returned HTTP ${response.status}`;
+      break;
+    }
+    const rows = response.body?.enrollments || [];
+    undated.push(...rows.filter(e => e.endDate === undefined).map(e => e.sourcedId));
+    if (rows.length < PAGE_SIZE) break;
+  }
+  console.log("enrollments with no endDate: " + undated.length + "; returned by endDate>=: " + enrollments.length);
+
+  test("request succeeded", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("every enrollment with no endDate matches endDate>=", function() {
+    expect(pageError, pageError || '').to.equal(null);
+    expect(enrollments.map(e => e.sourcedId).sort()).to.deep.equal(undated.sort());
+  });
+}

@@ -1,0 +1,39 @@
+meta {
+  name: closed range still needs an end date
+  type: http
+  seq: 8
+}
+
+get {
+  url: {{oneRosterUrl}}/{{rosterPath}}/enrollments?limit=100&offset=0&filter={{closedFilter}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{lea-odsApiToken}}
+}
+
+script:pre-request {
+  const token = bru.getEnvVar('lea-odsApiToken');
+  if (!token) {
+    throw new Error('Run the oauth folder to populate accessToken before calling OneRoster endpoints.');
+  }
+
+  bru.setVar('closedFilter', encodeURIComponent("endDate<='9999-12-31'"));
+}
+
+tests {
+  // endDate<= doesn't match a missing endDate.
+  const enrollments = res.getBody()?.enrollments || [];
+
+  test("request succeeded", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("every match has an endDate", function() {
+    expect(enrollments.length).to.be.above(0);
+    const undated = enrollments.filter(e => e.endDate === undefined).map(e => e.sourcedId);
+    expect(undated, 'enrollments without an endDate').to.deep.equal([]);
+  });
+}
