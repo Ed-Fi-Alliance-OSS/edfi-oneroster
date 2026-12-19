@@ -89,7 +89,7 @@ const configs = {
             'username', 'userIds', 'enabledUser', 'givenName', 'familyName', 'middleName',
             'preferredFirstName', 'preferredMiddleName', 'preferredLastName', 'pronouns',
             'roles', 'userProfiles', 'identifier', 'email', 'sms', 'phone',
-            'agentSourceIds', 'grades', 'password', 'metadata']
+            'agents', 'grades', 'password', 'metadata']
     }
 };
 
