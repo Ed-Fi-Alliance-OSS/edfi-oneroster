@@ -1,0 +1,36 @@
+meta {
+  name: agents field
+  type: http
+  seq: 8
+}
+
+get {
+  url: {{oneRosterUrl}}/{{rosterPath}}/users?limit=5&offset=0&fields=sourcedId,agents
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{lea-odsApiToken}}
+}
+
+script:pre-request {
+  const token = bru.getEnvVar('lea-odsApiToken');
+  if (!token) {
+    throw new Error('Run the oauth folder to populate accessToken before calling OneRoster endpoints.');
+  }
+}
+
+tests {
+  // agents is the OneRoster 1.2 REST name; the users view must have the column.
+  test("fields=agents is accepted", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+
+  test("returns only the selected fields", function() {
+    const users = res.getBody()?.users || [];
+    expect(users.length).to.be.above(0);
+    const extra = users.flatMap(u => Object.keys(u).filter(k => k !== 'sourcedId' && k !== 'agents'));
+    expect(extra, 'fields not requested').to.deep.equal([]);
+  });
+}

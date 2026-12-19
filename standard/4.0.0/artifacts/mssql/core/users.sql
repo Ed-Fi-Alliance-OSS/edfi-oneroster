@@ -45,7 +45,7 @@ CREATE TABLE oneroster12.users (
     email NVARCHAR(256) NULL,
     sms NVARCHAR(32) NULL,
     phone NVARCHAR(32) NULL,
-    agentSourceIds NVARCHAR(MAX) NULL, -- text field (for OneRoster compatibility)
+    agents NVARCHAR(MAX) NULL, -- JSON array (not populated yet)
     grades NVARCHAR(MAX) NULL, -- JSON array or comma-separated
     password NVARCHAR(256) NULL,
     metadata NVARCHAR(MAX) NULL -- JSON
@@ -160,7 +160,7 @@ BEGIN
             email NVARCHAR(256) NULL,
             sms NVARCHAR(32) NULL,
             phone NVARCHAR(32) NULL,
-            agentSourceIds NVARCHAR(MAX) NULL,
+            agents NVARCHAR(MAX) NULL,
             grades NVARCHAR(MAX) NULL,
             password NVARCHAR(256) NULL,
             metadata NVARCHAR(MAX) NULL
@@ -656,7 +656,7 @@ BEGIN
             se.ElectronicMailAddress AS email,
             NULL AS sms,
             NULL AS phone,
-            NULL AS agentSourceIds,
+            NULL AS agents,
             CASE
                 WHEN sg.grade_level IS NOT NULL THEN '["' + sg.grade_level + '"]'
                 ELSE NULL
@@ -724,7 +724,7 @@ BEGIN
             ste.ElectronicMailAddress AS email,
             NULL AS sms,
             NULL AS phone,
-            NULL AS agentSourceIds,
+            NULL AS agents,
             NULL AS grades,
             NULL AS password,
             JSON_QUERY(
@@ -786,7 +786,7 @@ BEGIN
             ce.electronicmailaddress AS email,
             NULL AS sms,
             NULL AS phone,
-            NULL AS agentSourceIds,
+            NULL AS agents,
             NULL AS grades,
             NULL AS password,
             JSON_QUERY(
