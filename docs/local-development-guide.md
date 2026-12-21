@@ -95,6 +95,18 @@ NODE_ENV=dev
 
 # Logger verbosity: fatal | error | warn | info | debug | trace | silent
 LOG_LEVEL=info
+
+# Correlation IDs, enabled by default, as in the Ed-Fi ODS API. Each request gets the ID
+# sent in the CORRELATION_ID_HEADER_NAME header or, only when that header is absent, in the
+# correlationId query parameter (printable ASCII, up to 64 characters, surrounding spaces
+# dropped); otherwise a generated UUID. Every log entry written while handling the request
+# includes it as "correlationId", and the response returns it in the same header (also
+# exposed to browsers through CORS).
+# CORRELATION_ID_ENABLED and CORRELATION_ID_RESPONSE_HEADER accept only "true" or "false"
+# (case-insensitive); any other value, or an invalid header name, aborts startup.
+# CORRELATION_ID_ENABLED=true
+# CORRELATION_ID_HEADER_NAME=correlation-id
+# CORRELATION_ID_RESPONSE_HEADER=true
 ```
 
 ### Optional HTTPS/TLS (Local Testing)
