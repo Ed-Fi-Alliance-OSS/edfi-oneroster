@@ -157,10 +157,13 @@ BEGIN
                     ) COLLATE Latin1_General_BIN), 2)) AS sourcedId,
                 'active' AS status,
                 section.LastModifiedDate AS dateLastModified,
-                CASE
-                    WHEN courseoffering.LocalCourseTitle IS NULL THEN ''
-                    ELSE courseoffering.LocalCourseTitle
-                END AS title,
+                -- OneRoster requires a title. LocalCourseTitle is optional in Ed-Fi, so when
+                -- it is blank fall back to the course's CourseTitle, which Ed-Fi requires.
+                COALESCE(
+                    NULLIF(LTRIM(RTRIM(courseoffering.LocalCourseTitle)), ''),
+                    course.CourseTitle,
+                    ''
+                ) AS title,
                 section.LocalCourseCode AS classCode,
                 'scheduled' AS classType,
                 section.LocationClassroomIdentificationCode AS location,
@@ -214,6 +217,8 @@ BEGIN
                 AND section.SchoolId = courseoffering.SchoolId
                 AND section.SchoolYear = courseoffering.SchoolYear
                 AND section.SessionName = courseoffering.SessionName
+            LEFT JOIN edfi.Course course ON courseoffering.CourseCode = course.CourseCode
+                AND courseoffering.EducationOrganizationId = course.EducationOrganizationId
             LEFT JOIN periods ON section.SectionIdentifier = periods.SectionIdentifier
                 AND section.LocalCourseCode = periods.LocalCourseCode
                 AND section.SchoolId = periods.SchoolId

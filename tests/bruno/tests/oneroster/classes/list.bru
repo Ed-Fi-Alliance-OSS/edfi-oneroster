@@ -39,4 +39,13 @@ tests {
     const classes = Array.isArray(res.getBody()?.classes) ? res.getBody().classes : res.getBody();
     console.log("number of records retrieved: " + (Array.isArray(classes) ? classes.length : 0));
   });
+
+  // OneRoster 1.2 requires a class title. The sample data leaves LocalCourseTitle
+  // empty for some course offerings, so this checks the fallback to the course's title.
+  test("every class has a non-empty title", function() {
+    const classes = res.getBody()?.classes;
+    expect(classes).to.be.an('array').that.is.not.empty;
+    const untitled = classes.filter(c => typeof c.title !== 'string' || c.title.trim() === '');
+    expect(untitled.map(c => c.sourcedId), 'classes without a title').to.be.empty;
+  });
 }

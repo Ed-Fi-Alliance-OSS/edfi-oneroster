@@ -92,9 +92,11 @@ Two row types are `UNION ALL`-ed:
 
 Nuance: `calendar_windows` uses `grouping sets` to compute both school-level and school+calendar-code windows; `summarize_school_year` keeps only the school-level aggregate (`calendarcode is null`).
 
-### `classes` ← `sections`, `courseOfferings`, `schools`
+### `classes` ← `sections`, `courseOfferings`, `courses`, `schools`
 
-One row per Ed-Fi `section`. `sourcedId = md5(lower(localCourseCode)-schoolId-schoolYear-lower(sectionIdentifier)-lower(sessionName))`. Joins `courseoffering` on the full natural key for the title and course reference; left-joins `sectionclassperiod` aggregated into a `periods` JSON array, grouped/joined on the full Section natural key (`localCourseCode, schoolId, schoolYear, sectionIdentifier, sessionName`) — not `sectionIdentifier` alone, since that value is commonly reused across schools/districts in a shared ODS and would otherwise merge unrelated sections' periods together. `classType` is hard-coded `'scheduled'`; `grades`, `subjects`, `subjectCodes` are `NULL` (not derivable). Emits references to its `course`, `school` (org), and `terms` (academic session).
+One row per Ed-Fi `section`. `sourcedId = md5(lower(localCourseCode)-schoolId-schoolYear-lower(sectionIdentifier)-lower(sessionName))`. Joins `courseoffering` on the full natural key for the title and course reference, and left-joins `course` on its full key (`courseCode, educationOrganizationId`) for the title fallback; left-joins `sectionclassperiod` aggregated into a `periods` JSON array, grouped/joined on the full Section natural key (`localCourseCode, schoolId, schoolYear, sectionIdentifier, sessionName`) — not `sectionIdentifier` alone, since that value is commonly reused across schools/districts in a shared ODS and would otherwise merge unrelated sections' periods together. `classType` is hard-coded `'scheduled'`; `grades`, `subjects`, `subjectCodes` are `NULL` (not derivable). Emits references to its `course`, `school` (org), and `terms` (academic session).
+
+Nuance: `title` is the trimmed `localCourseTitle`, or `course.courseTitle` when that is blank (`''` only as a safety net). OneRoster specification requires a class title; Ed-Fi model makes the local title optional but requires the course title. `dateLastModified` is `section.lastmodifieddate`; a title change on the course offering or course doesn't bump it.
 
 ### `courses` ← `courses`, `courseOfferings`, `schools`, `localEducationAgencies`
 
@@ -119,6 +121,8 @@ Race flags come from `studenteducationorganizationassociationrace` mapped via `R
 ### `enrollments` ← `staffSectionAssociation`, `studentSectionAssociation`, `sections`
 
 Staff and student section associations are `UNION ALL`-ed. `sourcedId = md5(personUniqueId-<section natural key>-beginDate)` — **`beginDate` is included so re-enrollments produce distinct rows**. Staff enrollments prefix the hash input with `'STA-'` (`md5('STA-'+staffUniqueId-…)`) so a staff member and a student who share a unique ID, section, and `beginDate` cannot get the same `sourcedId`. `role` is `'teacher'` (staff) or `'student'`. For staff, `primary` is derived from the Ed-Fi `ClassroomPositionDescriptor` via the `oneroster12/ClassroomPositionDescriptor` crosswalk (`'Teacher of Record'` → `TRUE`; other positions → `FALSE`), defaulting to `'false'` when the position is missing or unmapped; for students it is always `'false'`. The `user` href is keyed `md5('STA-'/'STU-'+uniqueId-schoolId)` to match the `users` view's school-scoped `sourcedId`.
+
+Nuance: `endDate` is optional in Ed-Fi for both associations, and `beginDate` is optional for staff on Data Standard 4.0. When filtering `/enrollments`, the API treats a missing `endDate` as open-ended: `endDate>=`/`>` also match enrollments with no `endDate` (still active). A missing `beginDate` is not open-ended, since it means the start is unknown; clients check those enrollments against the class's session dates. Other operators, and every `beginDate` comparison, don't match a missing value. Date values on these two filters must be `YYYY-MM-DD`, since the views store dates as `YYYY-MM-DD` text. Both engines index (`beginDate`, `endDate`) for these filters.
 
 ### `orgs` ← `schools`, `localEducationAgencies`, `stateEducationAgencies`
 

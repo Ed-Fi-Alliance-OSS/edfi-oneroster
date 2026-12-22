@@ -197,7 +197,7 @@ formatted_users_student as (
         student_email.electronicmailaddress as "email",
         null::text as "sms",
         null::text as "phone",
-        null::text as "agentSourceIds",
+        null::json as "agents",
         json_build_array(student_grade.grade_level) as "grades", -- TODO: xwalk to OR grade levels?
         null::text as "password",
         json_build_object(
@@ -506,7 +506,7 @@ formatted_users_staff as (
         choose_email.email_address as "email",
         null::text as "sms",
         null::text as "phone",
-        null::text as "agentSourceIds",
+        null::json as "agents",
         null::json as "grades",
         null::text as "password",
         json_build_object(
@@ -624,7 +624,7 @@ formatted_users_parents as (
         parent_emails.electronicmailaddress as "email",
         null::text as "sms",
         null::text as "phone",
-        null::text as "agentSourceIds",
+        null::json as "agents",
         null::json as "grades",
         null::text as "password",
         json_build_object(

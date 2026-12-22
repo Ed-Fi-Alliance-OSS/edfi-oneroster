@@ -13,6 +13,10 @@ import { getLogger } from '../../utils/logger.js';
 
 const logger = getLogger('OneRosterQueryService');
 
+// On an open-ended date field (endDate), a missing value means the range hasn't ended,
+// so these comparisons also match it.
+const OPEN_ENDED_OPERATORS = ['>', '>='];
+
 /**
  * Resolve the deployment-configured page-size ceiling
  * envValidator rejects invalid MAX_PAGE_SIZE values at startup; this guard covers
@@ -177,7 +181,10 @@ class OneRosterQueryService {
     // Apply OneRoster filters wrapped in AND group to prevent OR injection bypass
     if (filter) {
       query = query.where(userFilterGroup => {
-        this.applyOneRosterFilters(userFilterGroup, filter, config.allowedFilterFields);
+        this.applyOneRosterFilters(userFilterGroup, filter, config.allowedFilterFields, {
+          openEndedDateFields: config.openEndedDateFields,
+          dateOnlyFilterFields: config.dateOnlyFilterFields
+        });
       });
     }
 
@@ -268,8 +275,13 @@ class OneRosterQueryService {
    * Apply OneRoster filter syntax
    * Supports: field=value, field!=value, field>value, etc.
    * Logical operators: AND, OR
+   *
+   * Last argument, both optional:
+   * - openEndedDateFields: fields where > and >= also match a missing value (see applyWhereClause).
+   * - dateOnlyFilterFields: fields whose values must be YYYY-MM-DD (see validateDateFilterValue).
    */
-  applyOneRosterFilters(query, filter, allowedFields) {
+  applyOneRosterFilters(query, filter, allowedFields,
+    { openEndedDateFields = [], dateOnlyFilterFields = [] } = {}) {
     if (!filter || filter.trim() === '') {
       return query;
     }
@@ -288,21 +300,26 @@ class OneRosterQueryService {
       // Validate filter value
       this.validateFilterValue(value, field);
 
+      if (dateOnlyFilterFields.includes(field)) {
+        this.validateDateFilterValue(value, field);
+      }
+      const openEnded = openEndedDateFields.includes(field);
+
       // Apply logical operator (AND/OR)
       // All conditions are applied within the parent .where() group to prevent
       // OR conditions from escaping authorization constraints
       if (isFirstClause) {
         // First clause - use where
-        this.applyWhereClause(query, field, operator, value);
+        this.applyWhereClause(query, field, operator, value, openEnded);
         isFirstClause = false;
       } else {
         // Subsequent clauses - use andWhere or orWhere
         if (logical === 'OR') {
           query.orWhere(subQuery => {
-            this.applyWhereClause(subQuery, field, operator, value);
+            this.applyWhereClause(subQuery, field, operator, value, openEnded);
           });
         } else {
-          this.applyWhereClause(query, field, operator, value);
+          this.applyWhereClause(query, field, operator, value, openEnded);
         }
       }
     });
@@ -312,8 +329,18 @@ class OneRosterQueryService {
 
   /**
    * Apply WHERE clause based on operator
+   *
+   * openEnded: with > or >=, also match a missing value. The OR is grouped so it can't
+   * escape the surrounding filter or the authorization filter.
    */
-  applyWhereClause(query, field, operator, value) {
+  applyWhereClause(query, field, operator, value, openEnded = false) {
+    if (openEnded && OPEN_ENDED_OPERATORS.includes(operator)) {
+      query.where(group => {
+        group.where(field, operator, value).orWhereNull(field);
+      });
+      return;
+    }
+
     switch (operator) {
       case '=':
         query.where(field, value);
@@ -389,6 +416,26 @@ class OneRosterQueryService {
           `Suspicious pattern detected for field '${field}': ${description} (value length: ${stringValue.length})`
         );
       }
+    }
+  }
+
+  /**
+   * Reject a value that isn't a YYYY-MM-DD calendar date. The views store dates as
+   * YYYY-MM-DD text, so a timestamp would compare incorrectly.
+   */
+  validateDateFilterValue(value, field) {
+    const stringValue = String(value);
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(stringValue);
+    const date = match ? new Date(Date.UTC(+match[1], +match[2] - 1, +match[3])) : null;
+    const isCalendarDate = date !== null
+      && date.getUTCFullYear() === +match[1]
+      && date.getUTCMonth() === +match[2] - 1
+      && date.getUTCDate() === +match[3];
+
+    if (!isCalendarDate) {
+      const error = new Error(`Filter value for field '${field}' must be a date in YYYY-MM-DD format`);
+      error.code = 'FILTER_VALIDATION_ERROR';
+      throw error;
     }
   }
 

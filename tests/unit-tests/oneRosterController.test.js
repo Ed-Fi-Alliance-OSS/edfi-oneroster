@@ -7,13 +7,15 @@ import { jest, describe, test, expect, beforeEach } from '@jest/globals';
 
 // Mock the database service before importing the controller
 const mockQueryOne = jest.fn();
-const mockGetDefaultDatabaseService = jest.fn(async () => ({ queryOne: mockQueryOne }));
+const mockQueryMany = jest.fn();
+const mockGetDefaultDatabaseService = jest.fn(async () => ({ queryOne: mockQueryOne, queryMany: mockQueryMany }));
 
 jest.unstable_mockModule('../../src/services/database/DatabaseServiceFactory.js', () => ({
   getDefaultDatabaseService: mockGetDefaultDatabaseService,
 }));
 
 const controller = await import('../../src/controllers/unified/oneRosterController.js');
+const { default: OneRosterQueryService } = await import('../../src/services/database/OneRosterQueryService.js');
 
 function createReq(id = 'abc123') {
   return { params: { id }, odsInstanceId: 1, tenantId: null, odsCacheKey: 'key', educationOrgIds: [] };
@@ -69,5 +71,33 @@ describe('oneRosterController by-id endpoints', () => {
       imsx_codeMajor: 'failure',
       imsx_severity: 'error',
     }));
+  });
+});
+
+// OneRoster 1.2 names the User agents field "agents" in the REST binding.
+describe('users selectable fields', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  async function usersSelectableFields(handler) {
+    mockQueryMany.mockResolvedValueOnce([]);
+    await controller[handler]({ ...createReq(), query: {} }, createRes());
+    return mockQueryMany.mock.calls[0][1].selectableFields;
+  }
+
+  test.each(['users', 'students', 'teachers'])('/%s accepts fields=agents', async (handler) => {
+    const allowed = await usersSelectableFields(handler);
+    const service = new OneRosterQueryService({});
+
+    expect(service.validateAndParseFields('sourcedId,agents', allowed)).toEqual(['sourcedId', 'agents']);
+  });
+
+  test.each(['users', 'students', 'teachers'])('/%s rejects fields=agentSourceIds', async (handler) => {
+    const allowed = await usersSelectableFields(handler);
+    const service = new OneRosterQueryService({});
+
+    expect(() => service.validateAndParseFields('agentSourceIds', allowed))
+      .toThrow(expect.objectContaining({ code: 'FILTER_VALIDATION_ERROR' }));
   });
 });
