@@ -178,5 +178,37 @@ WHEN NOT MATCHED THEN
     VALUES (source.[namespace], source.codevalue, source.shortdescription, source.[description], source.discriminator);
 GO
 
+-- StaffIdentificationSystemDescriptor (Identification systems: TRUE codes are returned in userIds; FALSE or unmapped codes never are.)
+MERGE edfi.descriptor AS target
+USING (VALUES
+    ('uri://1edtech.org/oneroster12/StaffIdentificationSystemDescriptor', 'TRUE', 'IS included in OneRoster userIds',
+     'Used with DescriptorMappings; denotes Ed-Fi StaffIdentificationSystemDescriptor values whose identification codes are returned in OneRoster userIds',
+     'edfi.StaffIdentificationSystemDescriptor'),
+    ('uri://1edtech.org/oneroster12/StaffIdentificationSystemDescriptor', 'FALSE', 'NOT included in OneRoster userIds',
+     'Used with DescriptorMappings; denotes Ed-Fi StaffIdentificationSystemDescriptor values whose identification codes are never returned in OneRoster userIds (for example SSN)',
+     'edfi.StaffIdentificationSystemDescriptor')
+) AS source ([namespace], codevalue, shortdescription, [description], discriminator)
+ON target.[namespace] = source.[namespace] AND target.codevalue = source.codevalue
+WHEN NOT MATCHED THEN
+    INSERT ([namespace], codevalue, shortdescription, [description], discriminator)
+    VALUES (source.[namespace], source.codevalue, source.shortdescription, source.[description], source.discriminator);
+GO
+
+-- StudentIdentificationSystemDescriptor (Identification systems: TRUE codes are returned in userIds; FALSE or unmapped codes never are.)
+MERGE edfi.descriptor AS target
+USING (VALUES
+    ('uri://1edtech.org/oneroster12/StudentIdentificationSystemDescriptor', 'TRUE', 'IS included in OneRoster userIds',
+     'Used with DescriptorMappings; denotes Ed-Fi StudentIdentificationSystemDescriptor values whose identification codes are returned in OneRoster userIds',
+     'edfi.StudentIdentificationSystemDescriptor'),
+    ('uri://1edtech.org/oneroster12/StudentIdentificationSystemDescriptor', 'FALSE', 'NOT included in OneRoster userIds',
+     'Used with DescriptorMappings; denotes Ed-Fi StudentIdentificationSystemDescriptor values whose identification codes are never returned in OneRoster userIds (for example SSN)',
+     'edfi.StudentIdentificationSystemDescriptor')
+) AS source ([namespace], codevalue, shortdescription, [description], discriminator)
+ON target.[namespace] = source.[namespace] AND target.codevalue = source.codevalue
+WHEN NOT MATCHED THEN
+    INSERT ([namespace], codevalue, shortdescription, [description], discriminator)
+    VALUES (source.[namespace], source.codevalue, source.shortdescription, source.[description], source.discriminator);
+GO
+
 PRINT 'OneRoster 1.2 descriptors inserted successfully';
 GO

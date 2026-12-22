@@ -143,5 +143,54 @@ WHEN NOT MATCHED THEN
     VALUES (source.[namespace], source.value, source.mappednamespace, source.mappedvalue, source.discriminator);
 GO
 
+-- StaffIdentificationSystemDescriptor mapping: TRUE = returned in userIds. Unmapped values are never returned.
+MERGE edfi.descriptormapping AS target
+USING (VALUES
+    ('uri://ed-fi.org/StaffIdentificationSystemDescriptor', 'State', 'uri://1edtech.org/oneroster12/StaffIdentificationSystemDescriptor', 'TRUE', 'edfi.StaffIdentificationSystemDescriptor'),
+    ('uri://ed-fi.org/StaffIdentificationSystemDescriptor', 'District', 'uri://1edtech.org/oneroster12/StaffIdentificationSystemDescriptor', 'TRUE', 'edfi.StaffIdentificationSystemDescriptor'),
+    ('uri://ed-fi.org/StaffIdentificationSystemDescriptor', 'School', 'uri://1edtech.org/oneroster12/StaffIdentificationSystemDescriptor', 'TRUE', 'edfi.StaffIdentificationSystemDescriptor'),
+    ('uri://ed-fi.org/StaffIdentificationSystemDescriptor', 'SSN', 'uri://1edtech.org/oneroster12/StaffIdentificationSystemDescriptor', 'FALSE', 'edfi.StaffIdentificationSystemDescriptor'),
+    ('uri://ed-fi.org/StaffIdentificationSystemDescriptor', 'Canadian SIN', 'uri://1edtech.org/oneroster12/StaffIdentificationSystemDescriptor', 'FALSE', 'edfi.StaffIdentificationSystemDescriptor'),
+    ('uri://ed-fi.org/StaffIdentificationSystemDescriptor', 'Drivers License', 'uri://1edtech.org/oneroster12/StaffIdentificationSystemDescriptor', 'FALSE', 'edfi.StaffIdentificationSystemDescriptor'),
+    ('uri://ed-fi.org/StaffIdentificationSystemDescriptor', 'Health Record', 'uri://1edtech.org/oneroster12/StaffIdentificationSystemDescriptor', 'FALSE', 'edfi.StaffIdentificationSystemDescriptor'),
+    ('uri://ed-fi.org/StaffIdentificationSystemDescriptor', 'Medicaid', 'uri://1edtech.org/oneroster12/StaffIdentificationSystemDescriptor', 'FALSE', 'edfi.StaffIdentificationSystemDescriptor'),
+    ('uri://ed-fi.org/StaffIdentificationSystemDescriptor', 'US Visa', 'uri://1edtech.org/oneroster12/StaffIdentificationSystemDescriptor', 'FALSE', 'edfi.StaffIdentificationSystemDescriptor'),
+    ('uri://ed-fi.org/StaffIdentificationSystemDescriptor', 'Selective Service', 'uri://1edtech.org/oneroster12/StaffIdentificationSystemDescriptor', 'FALSE', 'edfi.StaffIdentificationSystemDescriptor'),
+    ('uri://ed-fi.org/StaffIdentificationSystemDescriptor', 'PIN', 'uri://1edtech.org/oneroster12/StaffIdentificationSystemDescriptor', 'FALSE', 'edfi.StaffIdentificationSystemDescriptor'),
+    ('uri://ed-fi.org/StaffIdentificationSystemDescriptor', 'Professional Certificate', 'uri://1edtech.org/oneroster12/StaffIdentificationSystemDescriptor', 'FALSE', 'edfi.StaffIdentificationSystemDescriptor'),
+    ('uri://ed-fi.org/StaffIdentificationSystemDescriptor', 'Federal', 'uri://1edtech.org/oneroster12/StaffIdentificationSystemDescriptor', 'FALSE', 'edfi.StaffIdentificationSystemDescriptor'),
+    ('uri://ed-fi.org/StaffIdentificationSystemDescriptor', 'Other Federal', 'uri://1edtech.org/oneroster12/StaffIdentificationSystemDescriptor', 'FALSE', 'edfi.StaffIdentificationSystemDescriptor'),
+    ('uri://ed-fi.org/StaffIdentificationSystemDescriptor', 'Other', 'uri://1edtech.org/oneroster12/StaffIdentificationSystemDescriptor', 'FALSE', 'edfi.StaffIdentificationSystemDescriptor')
+) AS source ([namespace], value, mappednamespace, mappedvalue, discriminator)
+ON target.[namespace] = source.[namespace] AND target.value = source.value
+   AND target.mappednamespace = source.mappednamespace
+WHEN NOT MATCHED THEN
+    INSERT ([namespace], value, mappednamespace, mappedvalue, discriminator)
+    VALUES (source.[namespace], source.value, source.mappednamespace, source.mappedvalue, source.discriminator);
+GO
+
+-- StudentIdentificationSystemDescriptor mapping: TRUE = returned in userIds. Unmapped values are never returned.
+MERGE edfi.descriptormapping AS target
+USING (VALUES
+    ('uri://ed-fi.org/StudentIdentificationSystemDescriptor', 'State', 'uri://1edtech.org/oneroster12/StudentIdentificationSystemDescriptor', 'TRUE', 'edfi.StudentIdentificationSystemDescriptor'),
+    ('uri://ed-fi.org/StudentIdentificationSystemDescriptor', 'District', 'uri://1edtech.org/oneroster12/StudentIdentificationSystemDescriptor', 'TRUE', 'edfi.StudentIdentificationSystemDescriptor'),
+    ('uri://ed-fi.org/StudentIdentificationSystemDescriptor', 'School', 'uri://1edtech.org/oneroster12/StudentIdentificationSystemDescriptor', 'TRUE', 'edfi.StudentIdentificationSystemDescriptor'),
+    ('uri://ed-fi.org/StudentIdentificationSystemDescriptor', 'Local', 'uri://1edtech.org/oneroster12/StudentIdentificationSystemDescriptor', 'TRUE', 'edfi.StudentIdentificationSystemDescriptor'),
+    ('uri://ed-fi.org/StudentIdentificationSystemDescriptor', 'Student Number', 'uri://1edtech.org/oneroster12/StudentIdentificationSystemDescriptor', 'TRUE', 'edfi.StudentIdentificationSystemDescriptor'),
+    ('uri://ed-fi.org/StudentIdentificationSystemDescriptor', 'SSN', 'uri://1edtech.org/oneroster12/StudentIdentificationSystemDescriptor', 'FALSE', 'edfi.StudentIdentificationSystemDescriptor'),
+    ('uri://ed-fi.org/StudentIdentificationSystemDescriptor', 'Canadian SIN', 'uri://1edtech.org/oneroster12/StudentIdentificationSystemDescriptor', 'FALSE', 'edfi.StudentIdentificationSystemDescriptor'),
+    ('uri://ed-fi.org/StudentIdentificationSystemDescriptor', 'Federal', 'uri://1edtech.org/oneroster12/StudentIdentificationSystemDescriptor', 'FALSE', 'edfi.StudentIdentificationSystemDescriptor'),
+    ('uri://ed-fi.org/StudentIdentificationSystemDescriptor', 'Family', 'uri://1edtech.org/oneroster12/StudentIdentificationSystemDescriptor', 'FALSE', 'edfi.StudentIdentificationSystemDescriptor'),
+    ('uri://ed-fi.org/StudentIdentificationSystemDescriptor', 'National Migrant', 'uri://1edtech.org/oneroster12/StudentIdentificationSystemDescriptor', 'FALSE', 'edfi.StudentIdentificationSystemDescriptor'),
+    ('uri://ed-fi.org/StudentIdentificationSystemDescriptor', 'State Migrant', 'uri://1edtech.org/oneroster12/StudentIdentificationSystemDescriptor', 'FALSE', 'edfi.StudentIdentificationSystemDescriptor'),
+    ('uri://ed-fi.org/StudentIdentificationSystemDescriptor', 'Other', 'uri://1edtech.org/oneroster12/StudentIdentificationSystemDescriptor', 'FALSE', 'edfi.StudentIdentificationSystemDescriptor')
+) AS source ([namespace], value, mappednamespace, mappedvalue, discriminator)
+ON target.[namespace] = source.[namespace] AND target.value = source.value
+   AND target.mappednamespace = source.mappednamespace
+WHEN NOT MATCHED THEN
+    INSERT ([namespace], value, mappednamespace, mappedvalue, discriminator)
+    VALUES (source.[namespace], source.value, source.mappednamespace, source.mappedvalue, source.discriminator);
+GO
+
 PRINT 'OneRoster 1.2 descriptor mappings inserted successfully';
 GO

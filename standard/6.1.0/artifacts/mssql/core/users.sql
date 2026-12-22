@@ -221,6 +221,12 @@ BEGIN
                 sid2.IdentificationCode AS identifier
              FROM edfi.StudentIdentificationCode sid2
                 JOIN edfi.Descriptor d2 ON sid2.StudentIdentificationSystemDescriptorId = d2.DescriptorId
+                -- Only identification systems mapped to TRUE (see 02_descriptorMappings.sql).
+                JOIN edfi.descriptormapping mappedstudentidsystem
+                    ON mappedstudentidsystem.value = d2.CodeValue
+                    AND mappedstudentidsystem.namespace = d2.Namespace
+                    AND mappedstudentidsystem.mappednamespace = 'uri://1edtech.org/oneroster12/StudentIdentificationSystemDescriptor'
+                    AND mappedstudentidsystem.mappedvalue = 'TRUE'
              WHERE sid2.StudentUSI = sid.StudentUSI
                AND sid2.EducationOrganizationId = sid.EducationOrganizationId
              ORDER BY d2.CodeValue
@@ -402,6 +408,12 @@ BEGIN
                             sic.IdentificationCode AS [identifier]
                          FROM edfi.StaffIdentificationCode sic
                          JOIN edfi.Descriptor d ON sic.StaffIdentificationSystemDescriptorId = d.DescriptorId
+                         -- Only identification systems mapped to TRUE (see 02_descriptorMappings.sql).
+                         JOIN edfi.descriptormapping mappedstaffidsystem
+                             ON mappedstaffidsystem.value = d.CodeValue
+                             AND mappedstaffidsystem.namespace = d.Namespace
+                             AND mappedstaffidsystem.mappednamespace = 'uri://1edtech.org/oneroster12/StaffIdentificationSystemDescriptor'
+                             AND mappedstaffidsystem.mappedvalue = 'TRUE'
                          WHERE sic.StaffUSI = drv.StaffUSI
                            AND (drv.EducationOrganizationId IS NULL
                                 OR sic.EducationOrganizationId = drv.EducationOrganizationId)

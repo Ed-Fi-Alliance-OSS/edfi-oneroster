@@ -103,3 +103,38 @@ on conflict do nothing;
 -- { "namespace": "uri://ed-fi.org/StaffClassificationDescriptor", "value": "Other",                                           "mappedNamespace": "uri://1edtech.org/oneroster12/StaffClassificationDescriptor", "mappedValue": "?" }
 -- { "namespace": "uri://ed-fi.org/StaffClassificationDescriptor", "value": "School Specialist",                               "mappedNamespace": "uri://1edtech.org/oneroster12/StaffClassificationDescriptor", "mappedValue": "?" }
 -- { "namespace": "uri://ed-fi.org/StaffClassificationDescriptor", "value": "Support Services Staff",                          "mappedNamespace": "uri://1edtech.org/oneroster12/StaffClassificationDescriptor", "mappedValue": "?" }
+
+-- StaffIdentificationSystemDescriptor mapping: TRUE = returned in userIds. Unmapped values are never returned.
+insert into edfi.descriptormapping (namespace, value, mappednamespace, mappedvalue, discriminator)
+                values ('uri://ed-fi.org/StaffIdentificationSystemDescriptor', 'State',                    'uri://1edtech.org/oneroster12/StaffIdentificationSystemDescriptor', 'TRUE',  'edfi.StaffIdentificationSystemDescriptor'),
+                       ('uri://ed-fi.org/StaffIdentificationSystemDescriptor', 'District',                 'uri://1edtech.org/oneroster12/StaffIdentificationSystemDescriptor', 'TRUE',  'edfi.StaffIdentificationSystemDescriptor'),
+                       ('uri://ed-fi.org/StaffIdentificationSystemDescriptor', 'School',                   'uri://1edtech.org/oneroster12/StaffIdentificationSystemDescriptor', 'TRUE',  'edfi.StaffIdentificationSystemDescriptor'),
+                       ('uri://ed-fi.org/StaffIdentificationSystemDescriptor', 'SSN',                      'uri://1edtech.org/oneroster12/StaffIdentificationSystemDescriptor', 'FALSE', 'edfi.StaffIdentificationSystemDescriptor'),
+                       ('uri://ed-fi.org/StaffIdentificationSystemDescriptor', 'Canadian SIN',             'uri://1edtech.org/oneroster12/StaffIdentificationSystemDescriptor', 'FALSE', 'edfi.StaffIdentificationSystemDescriptor'),
+                       ('uri://ed-fi.org/StaffIdentificationSystemDescriptor', 'Drivers License',          'uri://1edtech.org/oneroster12/StaffIdentificationSystemDescriptor', 'FALSE', 'edfi.StaffIdentificationSystemDescriptor'),
+                       ('uri://ed-fi.org/StaffIdentificationSystemDescriptor', 'Health Record',            'uri://1edtech.org/oneroster12/StaffIdentificationSystemDescriptor', 'FALSE', 'edfi.StaffIdentificationSystemDescriptor'),
+                       ('uri://ed-fi.org/StaffIdentificationSystemDescriptor', 'Medicaid',                 'uri://1edtech.org/oneroster12/StaffIdentificationSystemDescriptor', 'FALSE', 'edfi.StaffIdentificationSystemDescriptor'),
+                       ('uri://ed-fi.org/StaffIdentificationSystemDescriptor', 'US Visa',                  'uri://1edtech.org/oneroster12/StaffIdentificationSystemDescriptor', 'FALSE', 'edfi.StaffIdentificationSystemDescriptor'),
+                       ('uri://ed-fi.org/StaffIdentificationSystemDescriptor', 'Selective Service',        'uri://1edtech.org/oneroster12/StaffIdentificationSystemDescriptor', 'FALSE', 'edfi.StaffIdentificationSystemDescriptor'),
+                       ('uri://ed-fi.org/StaffIdentificationSystemDescriptor', 'PIN',                      'uri://1edtech.org/oneroster12/StaffIdentificationSystemDescriptor', 'FALSE', 'edfi.StaffIdentificationSystemDescriptor'),
+                       ('uri://ed-fi.org/StaffIdentificationSystemDescriptor', 'Professional Certificate', 'uri://1edtech.org/oneroster12/StaffIdentificationSystemDescriptor', 'FALSE', 'edfi.StaffIdentificationSystemDescriptor'),
+                       ('uri://ed-fi.org/StaffIdentificationSystemDescriptor', 'Federal',                  'uri://1edtech.org/oneroster12/StaffIdentificationSystemDescriptor', 'FALSE', 'edfi.StaffIdentificationSystemDescriptor'),
+                       ('uri://ed-fi.org/StaffIdentificationSystemDescriptor', 'Other Federal',            'uri://1edtech.org/oneroster12/StaffIdentificationSystemDescriptor', 'FALSE', 'edfi.StaffIdentificationSystemDescriptor'),
+                       ('uri://ed-fi.org/StaffIdentificationSystemDescriptor', 'Other',                    'uri://1edtech.org/oneroster12/StaffIdentificationSystemDescriptor', 'FALSE', 'edfi.StaffIdentificationSystemDescriptor')
+on conflict do nothing;
+
+-- StudentIdentificationSystemDescriptor mapping: TRUE = returned in userIds. Unmapped values are never returned.
+insert into edfi.descriptormapping (namespace, value, mappednamespace, mappedvalue, discriminator)
+                values ('uri://ed-fi.org/StudentIdentificationSystemDescriptor', 'State',            'uri://1edtech.org/oneroster12/StudentIdentificationSystemDescriptor', 'TRUE',  'edfi.StudentIdentificationSystemDescriptor'),
+                       ('uri://ed-fi.org/StudentIdentificationSystemDescriptor', 'District',         'uri://1edtech.org/oneroster12/StudentIdentificationSystemDescriptor', 'TRUE',  'edfi.StudentIdentificationSystemDescriptor'),
+                       ('uri://ed-fi.org/StudentIdentificationSystemDescriptor', 'School',           'uri://1edtech.org/oneroster12/StudentIdentificationSystemDescriptor', 'TRUE',  'edfi.StudentIdentificationSystemDescriptor'),
+                       ('uri://ed-fi.org/StudentIdentificationSystemDescriptor', 'Local',            'uri://1edtech.org/oneroster12/StudentIdentificationSystemDescriptor', 'TRUE',  'edfi.StudentIdentificationSystemDescriptor'),
+                       ('uri://ed-fi.org/StudentIdentificationSystemDescriptor', 'Student Number',   'uri://1edtech.org/oneroster12/StudentIdentificationSystemDescriptor', 'TRUE',  'edfi.StudentIdentificationSystemDescriptor'),
+                       ('uri://ed-fi.org/StudentIdentificationSystemDescriptor', 'SSN',              'uri://1edtech.org/oneroster12/StudentIdentificationSystemDescriptor', 'FALSE', 'edfi.StudentIdentificationSystemDescriptor'),
+                       ('uri://ed-fi.org/StudentIdentificationSystemDescriptor', 'Canadian SIN',     'uri://1edtech.org/oneroster12/StudentIdentificationSystemDescriptor', 'FALSE', 'edfi.StudentIdentificationSystemDescriptor'),
+                       ('uri://ed-fi.org/StudentIdentificationSystemDescriptor', 'Federal',          'uri://1edtech.org/oneroster12/StudentIdentificationSystemDescriptor', 'FALSE', 'edfi.StudentIdentificationSystemDescriptor'),
+                       ('uri://ed-fi.org/StudentIdentificationSystemDescriptor', 'Family',           'uri://1edtech.org/oneroster12/StudentIdentificationSystemDescriptor', 'FALSE', 'edfi.StudentIdentificationSystemDescriptor'),
+                       ('uri://ed-fi.org/StudentIdentificationSystemDescriptor', 'National Migrant', 'uri://1edtech.org/oneroster12/StudentIdentificationSystemDescriptor', 'FALSE', 'edfi.StudentIdentificationSystemDescriptor'),
+                       ('uri://ed-fi.org/StudentIdentificationSystemDescriptor', 'State Migrant',    'uri://1edtech.org/oneroster12/StudentIdentificationSystemDescriptor', 'FALSE', 'edfi.StudentIdentificationSystemDescriptor'),
+                       ('uri://ed-fi.org/StudentIdentificationSystemDescriptor', 'Other',            'uri://1edtech.org/oneroster12/StudentIdentificationSystemDescriptor', 'FALSE', 'edfi.StudentIdentificationSystemDescriptor')
+on conflict do nothing;
