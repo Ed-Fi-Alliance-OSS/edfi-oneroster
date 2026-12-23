@@ -15,6 +15,10 @@
 -- DS 4.0: student identification codes belong to the student's
 -- StudentEducationOrganizationAssociation with the school; staff codes are person-level.
 
+-- sqlcmd starts with QUOTED_IDENTIFIER off; inserts into edfi.Descriptor (indexed computed Uri
+-- column) need it on, as in the deploy scripts.
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
 SET NOCOUNT ON;
 SET XACT_ABORT ON;
 

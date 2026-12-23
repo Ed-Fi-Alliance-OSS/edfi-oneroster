@@ -15,6 +15,10 @@
 -- DS 6.1: identification codes are keyed by education organization, in
 -- edfi.StudentIdentificationCode and edfi.StaffIdentificationCode.
 
+-- sqlcmd starts with QUOTED_IDENTIFIER off; inserts into edfi.Descriptor (indexed computed Uri
+-- column) need it on, as in the deploy scripts.
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
 SET NOCOUNT ON;
 SET XACT_ABORT ON;
 
