@@ -190,12 +190,11 @@ function Get-AdminConnectionDetails {
   return ConvertFrom-DbConnectionString -ConnectionString $trimmed -DbType $DbType
 }
 
-function Invoke-OneRosterBootstrapScript {
+# Finds the ODS behind a db-admin container: reads the first ODS instance from
+# dbo.OdsInstances in EdFi_Admin, parses its connection string and waits until the ODS
+# accepts connections. Returns a hashtable with Host, Port, Database, Username, Password.
+function Get-OneRosterOdsConnection {
   param(
-    [Parameter(Mandatory = $true)]
-    [string]
-    $ScriptDir,
-
     [Parameter(Mandatory = $true)]
     [string]
     $ContainerId,
@@ -203,10 +202,6 @@ function Invoke-OneRosterBootstrapScript {
     [Parameter(Mandatory = $true)]
     [string]
     $ConnectionConfig,
-
-    [Parameter(Mandatory = $true)]
-    [string]
-    $ArtifactVersion,
 
     [string]
     [ValidateSet('postgres', 'mssql')]
@@ -338,6 +333,136 @@ function Invoke-OneRosterBootstrapScript {
   Wait-ForOdsDatabaseReady -ContainerId $ContainerId -OdsConn $odsConn -DbType $DbType -TimeoutSeconds $OdsTimeoutSeconds
   Write-Host "ODS database '$($odsConn['Database'])' is reachable." -ForegroundColor Green
 
+  return $odsConn
+}
+
+# Copies one SQL file into the db-admin container and runs it against the ODS. Throws
+# if the script fails; the temporary copy is always removed.
+function Invoke-OdsSqlFile {
+  param(
+    [Parameter(Mandatory = $true)]
+    [string]
+    $ContainerId,
+
+    [Parameter(Mandatory = $true)]
+    [hashtable]
+    $OdsConn,
+
+    [Parameter(Mandatory = $true)]
+    [string]
+    $Path,
+
+    [string]
+    [ValidateSet('postgres', 'mssql')]
+    $DbType = 'postgres'
+  )
+
+  $fileName = Split-Path -Path $Path -Leaf
+  $containerPath = "/tmp/oneroster-$fileName"
+  $copiedToContainer = $false
+
+  try {
+    Write-Host "Copying $fileName into '$ContainerId'..." -ForegroundColor Yellow
+    & docker cp $Path "${ContainerId}:${containerPath}"
+    if ($LASTEXITCODE -ne 0) {
+      throw "Failed to copy '$fileName' into container '$ContainerId'."
+    }
+    $copiedToContainer = $true
+
+    Write-Host "Executing $fileName..." -ForegroundColor Yellow
+    if ($DbType -eq 'mssql') {
+      $runArgs = @(
+        'exec',
+        $ContainerId,
+        '/opt/mssql-tools18/bin/sqlcmd',
+        '-C',
+        '-b',
+        '-S', "$($OdsConn['Host']),$($OdsConn['Port'])",
+        '-U', "$($OdsConn['Username'])",
+        '-P', "$($OdsConn['Password'])",
+        '-d', "$($OdsConn['Database'])",
+        '-i', $containerPath
+      )
+    }
+    else {
+      $runArgs = @(
+        'exec',
+        '-e', "PGPASSWORD=$($OdsConn['Password'])",
+        $ContainerId,
+        'psql',
+        "--host=$($OdsConn['Host'])",
+        "--port=$($OdsConn['Port'])",
+        "--username=$($OdsConn['Username'])",
+        "--dbname=$($OdsConn['Database'])",
+        '--set=ON_ERROR_STOP=on',
+        "--file=$containerPath"
+      )
+    }
+
+    $runOutput = (& docker @runArgs 2>&1)
+    if ($LASTEXITCODE -ne 0) {
+      throw "SQL script '$fileName' failed. Output: $runOutput"
+    }
+
+    Write-Host "Finished $fileName." -ForegroundColor Green
+  }
+  finally {
+    if ($copiedToContainer) {
+      $cleanupArgs = @(
+        'exec',
+        '--user', 'root',
+        $ContainerId,
+        'rm',
+        '-f',
+        $containerPath
+      )
+      & docker @cleanupArgs | Out-Null
+      if ($LASTEXITCODE -ne 0) {
+        Write-Host "Warning: Failed to remove temporary file '$containerPath' from container '$ContainerId'." -ForegroundColor Yellow
+      }
+    }
+  }
+}
+
+function Invoke-OneRosterBootstrapScript {
+  param(
+    [Parameter(Mandatory = $true)]
+    [string]
+    $ScriptDir,
+
+    [Parameter(Mandatory = $true)]
+    [string]
+    $ContainerId,
+
+    [Parameter(Mandatory = $true)]
+    [string]
+    $ConnectionConfig,
+
+    [Parameter(Mandatory = $true)]
+    [string]
+    $ArtifactVersion,
+
+    [string]
+    [ValidateSet('postgres', 'mssql')]
+    $DbType = 'postgres',
+
+    [int]
+    $TimeoutSeconds = 180,
+
+    # The first start of the ODS container restores the populated template,
+    # which can take well over the general timeout (about 5 minutes was observed).
+    [int]
+    $OdsTimeoutSeconds = 900
+  )
+
+
+  $odsConn = Get-OneRosterOdsConnection `
+    -ContainerId $ContainerId `
+    -ConnectionConfig $ConnectionConfig `
+    -DbType $DbType `
+    -TimeoutSeconds $TimeoutSeconds `
+    -OdsTimeoutSeconds $OdsTimeoutSeconds
+
   # Step 7: Run SQL scripts from standard/${ArtifactVersion}/artifacts/<dbType>/core
   $artifactDbFolder = if ($DbType -eq 'mssql') { 'mssql' } else { 'pgsql' }
   $artifactDir = [System.IO.Path]::GetFullPath(
@@ -357,70 +482,7 @@ function Invoke-OneRosterBootstrapScript {
   Write-Host "Running $($sqlFiles.Count) SQL file(s) from $artifactDir..." -ForegroundColor Cyan
 
   foreach ($sqlFile in $sqlFiles) {
-    $containerPath = "/tmp/oneroster-$($sqlFile.Name)"
-    $copiedToContainer = $false
-
-    try {
-      Write-Host "Copying $($sqlFile.Name) into '$ContainerId'..." -ForegroundColor Yellow
-      & docker cp $sqlFile.FullName "${ContainerId}:${containerPath}"
-      if ($LASTEXITCODE -ne 0) {
-        throw "Failed to copy '$($sqlFile.Name)' into container '$ContainerId'."
-      }
-      $copiedToContainer = $true
-
-      Write-Host "Executing $($sqlFile.Name)..." -ForegroundColor Yellow
-      if ($DbType -eq 'mssql') {
-        $runArgs = @(
-          'exec',
-          $ContainerId,
-          '/opt/mssql-tools18/bin/sqlcmd',
-          '-C',
-          '-b',
-          '-S', "$($odsConn['Host']),$($odsConn['Port'])",
-          '-U', "$($odsConn['Username'])",
-          '-P', "$($odsConn['Password'])",
-          '-d', "$($odsConn['Database'])",
-          '-i', $containerPath
-        )
-      }
-      else {
-        $runArgs = @(
-          'exec',
-          '-e', "PGPASSWORD=$($odsConn['Password'])",
-          $ContainerId,
-          'psql',
-          "--host=$($odsConn['Host'])",
-          "--port=$($odsConn['Port'])",
-          "--username=$($odsConn['Username'])",
-          "--dbname=$($odsConn['Database'])",
-          '--set=ON_ERROR_STOP=on',
-          "--file=$containerPath"
-        )
-      }
-
-      $runOutput = (& docker @runArgs 2>&1)
-      if ($LASTEXITCODE -ne 0) {
-        throw "SQL script '$($sqlFile.Name)' failed. Output: $runOutput"
-      }
-
-      Write-Host "Finished $($sqlFile.Name)." -ForegroundColor Green
-    }
-    finally {
-      if ($copiedToContainer) {
-        $cleanupArgs = @(
-          'exec',
-          '--user', 'root',
-          $ContainerId,
-          'rm',
-          '-f',
-          $containerPath
-        )
-        & docker @cleanupArgs | Out-Null
-        if ($LASTEXITCODE -ne 0) {
-          Write-Host "Warning: Failed to remove temporary file '$containerPath' from container '$ContainerId'." -ForegroundColor Yellow
-        }
-      }
-    }
+    Invoke-OdsSqlFile -ContainerId $ContainerId -OdsConn $odsConn -Path $sqlFile.FullName -DbType $DbType
   }
 
   if ($DbType -eq 'mssql') {
@@ -431,50 +493,9 @@ function Invoke-OneRosterBootstrapScript {
     $masterRefreshPath = Join-Path -Path $orchestrationDir -ChildPath 'master_refresh.sql'
 
     if (Test-Path -LiteralPath $masterRefreshPath -PathType Leaf) {
-      $containerPath = '/tmp/oneroster-master_refresh.sql'
-      $copiedToContainer = $false
-
-      try {
-        Write-Host 'Deploying orchestration script master_refresh.sql...' -ForegroundColor Cyan
-        & docker cp $masterRefreshPath "${ContainerId}:${containerPath}"
-        if ($LASTEXITCODE -ne 0) {
-          throw "Failed to copy 'master_refresh.sql' into container '$ContainerId'."
-        }
-        $copiedToContainer = $true
-
-        $runArgs = @(
-          'exec',
-          $ContainerId,
-          '/opt/mssql-tools18/bin/sqlcmd',
-          '-C',
-          '-b',
-          '-S', "$($odsConn['Host']),$($odsConn['Port'])",
-          '-U', "$($odsConn['Username'])",
-          '-P', "$($odsConn['Password'])",
-          '-d', "$($odsConn['Database'])",
-          '-i', $containerPath
-        )
-
-        $runOutput = (& docker @runArgs 2>&1)
-        if ($LASTEXITCODE -ne 0) {
-          throw "SQL script 'master_refresh.sql' failed. Output: $runOutput"
-        }
-
-        Write-Host 'master_refresh.sql deployed successfully.' -ForegroundColor Green
-      }
-      finally {
-        if ($copiedToContainer) {
-          $cleanupArgs = @(
-            'exec',
-            '--user', 'root',
-            $ContainerId,
-            'rm',
-            '-f',
-            $containerPath
-          )
-          & docker @cleanupArgs | Out-Null
-        }
-      }
+      Write-Host 'Deploying orchestration script master_refresh.sql...' -ForegroundColor Cyan
+      Invoke-OdsSqlFile -ContainerId $ContainerId -OdsConn $odsConn -Path $masterRefreshPath -DbType 'mssql'
+      Write-Host 'master_refresh.sql deployed successfully.' -ForegroundColor Green
 
       # Prime OneRoster tables so APIs have data immediately after bootstrap.
       Write-Host 'Running initial OneRoster refresh via oneroster12.sp_refresh_all...' -ForegroundColor Cyan
@@ -506,4 +527,4 @@ function Invoke-OneRosterBootstrapScript {
   Write-Host "OneRoster views bootstrap completed." -ForegroundColor Green
 }
 
-Export-ModuleMember -Function Invoke-OneRosterBootstrapScript
+Export-ModuleMember -Function Invoke-OneRosterBootstrapScript, Get-OneRosterOdsConnection, Invoke-OdsSqlFile

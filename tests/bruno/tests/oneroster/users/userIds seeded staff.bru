@@ -1,0 +1,43 @@
+meta {
+  name: userIds seeded staff
+  type: http
+  seq: 12
+}
+
+get {
+  url: {{oneRosterUrl}}/{{rosterPath}}/users?filter=identifier='ONEROSTER166-STAFF'&fields=sourcedId,identifier,userIds
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{lea-odsApiToken}}
+}
+
+script:pre-request {
+  const token = bru.getEnvVar('lea-odsApiToken');
+  if (!token) {
+    throw new Error('Run the oauth folder to populate accessToken before calling OneRoster endpoints.');
+  }
+}
+
+tests {
+  // tests/bruno/seed adds this staff member before the run, with SSN, Medicaid, State, District and
+  // custom-namespace identification codes. Only State and District are mapped to TRUE
+  // (02_descriptorMappings.sql), so userIds must hold the unique ID followed by those two,
+  // sorted by identification system.
+  const users = res.getBody()?.users || [];
+
+  test("seeded staff member is returned", function() {
+    expect(res.getStatus()).to.equal(200);
+    expect(users.length, 'users with identifier ONEROSTER166-STAFF (did the seed step run?)').to.equal(1);
+  });
+
+  test("userIds holds only the unique ID, District and State", function() {
+    expect(users[0]?.userIds).to.deep.equal([
+      { type: 'staffUniqueId', identifier: 'ONEROSTER166-STAFF' },
+      { type: 'District', identifier: 'ONEROSTER166-DISTRICT' },
+      { type: 'State', identifier: 'ONEROSTER166-STATE' }
+    ]);
+  });
+}
