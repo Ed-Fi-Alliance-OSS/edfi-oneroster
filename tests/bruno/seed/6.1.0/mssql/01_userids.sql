@@ -121,5 +121,6 @@ BEGIN
     THROW 50000, @Message, 1;
 END;
 
--- Serve the new rows right away.
-EXEC oneroster12.sp_refresh_all;
+-- Serve the new rows right away. @ForceRefresh: the bootstrap refreshed seconds ago, and
+-- sp_refresh_all skips a run within 10 minutes of the last full refresh.
+EXEC oneroster12.sp_refresh_all @ForceRefresh = 1;
