@@ -211,6 +211,13 @@ if (Test-Path $sslSourceDir) {
 # Only set up environment and containers if requested
 if ($NeedEnvironmentSetup) {
     Setup-EnvironmentAndContainers -Version $Version
+
+    # Bruno-only test data (see tests/bruno/seed), added after the views are deployed.
+    & (Join-Path $PSScriptRoot 'seed\Invoke-TestDataSeed.ps1') -Version $Version -InstallType $InstallType -DbType $DbType
+    if (-not $?) {
+        Write-Error "Failed to seed Bruno test data."
+        exit 1
+    }
 }
 
 # Run Bruno tests with NODE_TLS_REJECT_UNAUTHORIZED=0 for local testing
