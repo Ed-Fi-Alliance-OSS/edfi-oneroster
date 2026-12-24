@@ -8,7 +8,8 @@
 --
 -- Adds one student and one staff member at school 255901107 (in LEA 255901, which the test
 -- API clients are scoped to). Each gets identification codes from SSN, State, District and a
--- custom namespace with no descriptor mapping; the staff member also gets Medicaid. Only State
+-- custom namespace with no descriptor mapping, plus a custom system mapped to both TRUE and
+-- FALSE (hidden, since FALSE takes precedence); the staff member also gets Medicaid. Only State
 -- and District are mapped to TRUE, so the tests in tests/oneroster/users expect userIds to
 -- hold the unique ID, then District, then State.
 --
@@ -22,7 +23,7 @@ SET QUOTED_IDENTIFIER ON;
 SET NOCOUNT ON;
 SET XACT_ABORT ON;
 
--- Custom identification systems in a namespace no mapping covers.
+-- Custom identification systems with no descriptor mapping.
 INSERT INTO edfi.Descriptor (Namespace, CodeValue, ShortDescription, Description, Discriminator)
 SELECT v.Namespace, N'Badge', N'Badge', N'Bruno test system with no OneRoster mapping', v.Discriminator
 FROM (VALUES
@@ -44,6 +45,42 @@ SELECT d.DescriptorId FROM edfi.Descriptor d
 WHERE d.Namespace = N'uri://oneroster-test.org/StaffIdentificationSystemDescriptor' AND d.CodeValue = N'Badge'
     AND NOT EXISTS (SELECT 1 FROM edfi.StaffIdentificationSystemDescriptor x
                     WHERE x.StaffIdentificationSystemDescriptorId = d.DescriptorId);
+
+-- Custom identification systems mapped to both TRUE and FALSE. FALSE takes precedence, so their
+-- codes must stay out of userIds.
+INSERT INTO edfi.Descriptor (Namespace, CodeValue, ShortDescription, Description, Discriminator)
+SELECT v.Namespace, N'Hidden', N'Hidden', N'Bruno test system mapped to both TRUE and FALSE', v.Discriminator
+FROM (VALUES
+    (N'uri://oneroster-test.org/StudentIdentificationSystemDescriptor', N'edfi.StudentIdentificationSystemDescriptor'),
+    (N'uri://oneroster-test.org/StaffIdentificationSystemDescriptor', N'edfi.StaffIdentificationSystemDescriptor')
+) AS v(Namespace, Discriminator)
+WHERE NOT EXISTS (
+    SELECT 1 FROM edfi.Descriptor d WHERE d.Namespace = v.Namespace AND d.CodeValue = N'Hidden'
+);
+
+INSERT INTO edfi.StudentIdentificationSystemDescriptor (StudentIdentificationSystemDescriptorId)
+SELECT d.DescriptorId FROM edfi.Descriptor d
+WHERE d.Namespace = N'uri://oneroster-test.org/StudentIdentificationSystemDescriptor' AND d.CodeValue = N'Hidden'
+    AND NOT EXISTS (SELECT 1 FROM edfi.StudentIdentificationSystemDescriptor x
+                    WHERE x.StudentIdentificationSystemDescriptorId = d.DescriptorId);
+
+INSERT INTO edfi.StaffIdentificationSystemDescriptor (StaffIdentificationSystemDescriptorId)
+SELECT d.DescriptorId FROM edfi.Descriptor d
+WHERE d.Namespace = N'uri://oneroster-test.org/StaffIdentificationSystemDescriptor' AND d.CodeValue = N'Hidden'
+    AND NOT EXISTS (SELECT 1 FROM edfi.StaffIdentificationSystemDescriptor x
+                    WHERE x.StaffIdentificationSystemDescriptorId = d.DescriptorId);
+
+INSERT INTO edfi.DescriptorMapping (Namespace, Value, MappedNamespace, MappedValue, Discriminator)
+SELECT v.Namespace, v.Value, v.MappedNamespace, v.MappedValue, v.Discriminator
+FROM (VALUES
+    (N'uri://oneroster-test.org/StudentIdentificationSystemDescriptor', N'Hidden', N'uri://1edtech.org/oneroster12/StudentIdentificationSystemDescriptor', N'TRUE', N'edfi.StudentIdentificationSystemDescriptor'),
+    (N'uri://oneroster-test.org/StudentIdentificationSystemDescriptor', N'Hidden', N'uri://1edtech.org/oneroster12/StudentIdentificationSystemDescriptor', N'FALSE', N'edfi.StudentIdentificationSystemDescriptor'),
+    (N'uri://oneroster-test.org/StaffIdentificationSystemDescriptor', N'Hidden', N'uri://1edtech.org/oneroster12/StaffIdentificationSystemDescriptor', N'TRUE', N'edfi.StaffIdentificationSystemDescriptor'),
+    (N'uri://oneroster-test.org/StaffIdentificationSystemDescriptor', N'Hidden', N'uri://1edtech.org/oneroster12/StaffIdentificationSystemDescriptor', N'FALSE', N'edfi.StaffIdentificationSystemDescriptor')
+) AS v(Namespace, Value, MappedNamespace, MappedValue, Discriminator)
+WHERE NOT EXISTS (SELECT 1 FROM edfi.DescriptorMapping m
+                  WHERE m.Namespace = v.Namespace AND m.Value = v.Value
+                    AND m.MappedNamespace = v.MappedNamespace AND m.MappedValue = v.MappedValue);
 
 -- Student enrolled at the school.
 INSERT INTO edfi.Student (StudentUniqueId, FirstName, LastSurname, BirthDate)
@@ -71,7 +108,8 @@ FROM (VALUES
     (N'uri://ed-fi.org/StudentIdentificationSystemDescriptor', N'SSN', N'ONEROSTER166-SSN'),
     (N'uri://ed-fi.org/StudentIdentificationSystemDescriptor', N'State', N'ONEROSTER166-STATE'),
     (N'uri://ed-fi.org/StudentIdentificationSystemDescriptor', N'District', N'ONEROSTER166-DISTRICT'),
-    (N'uri://oneroster-test.org/StudentIdentificationSystemDescriptor', N'Badge', N'ONEROSTER166-BADGE')
+    (N'uri://oneroster-test.org/StudentIdentificationSystemDescriptor', N'Badge', N'ONEROSTER166-BADGE'),
+    (N'uri://oneroster-test.org/StudentIdentificationSystemDescriptor', N'Hidden', N'ONEROSTER166-HIDDEN')
 ) AS c(Namespace, CodeValue, IdentificationCode)
 JOIN edfi.Descriptor d ON d.Namespace = c.Namespace AND d.CodeValue = c.CodeValue
 WHERE NOT EXISTS (SELECT 1 FROM edfi.StudentEducationOrganizationAssociationStudentIdentificationCode x
@@ -109,7 +147,8 @@ FROM (VALUES
     (N'uri://ed-fi.org/StaffIdentificationSystemDescriptor', N'Medicaid', N'ONEROSTER166-MEDICAID'),
     (N'uri://ed-fi.org/StaffIdentificationSystemDescriptor', N'State', N'ONEROSTER166-STATE'),
     (N'uri://ed-fi.org/StaffIdentificationSystemDescriptor', N'District', N'ONEROSTER166-DISTRICT'),
-    (N'uri://oneroster-test.org/StaffIdentificationSystemDescriptor', N'Badge', N'ONEROSTER166-BADGE')
+    (N'uri://oneroster-test.org/StaffIdentificationSystemDescriptor', N'Badge', N'ONEROSTER166-BADGE'),
+    (N'uri://oneroster-test.org/StaffIdentificationSystemDescriptor', N'Hidden', N'ONEROSTER166-HIDDEN')
 ) AS c(Namespace, CodeValue, IdentificationCode)
 JOIN edfi.Descriptor d ON d.Namespace = c.Namespace AND d.CodeValue = c.CodeValue
 WHERE NOT EXISTS (SELECT 1 FROM edfi.StaffIdentificationCode x
@@ -120,10 +159,10 @@ WHERE NOT EXISTS (SELECT 1 FROM edfi.StaffIdentificationCode x
 -- insert fewer rows).
 DECLARE @StudentCodes INT = (SELECT COUNT(*) FROM edfi.StudentEducationOrganizationAssociationStudentIdentificationCode WHERE StudentUSI = @StudentUSI);
 DECLARE @StaffCodes INT = (SELECT COUNT(*) FROM edfi.StaffIdentificationCode WHERE StaffUSI = @StaffUSI);
-IF @StudentCodes <> 4 OR @StaffCodes <> 5
+IF @StudentCodes <> 5 OR @StaffCodes <> 6
 BEGIN
     DECLARE @Message NVARCHAR(200) = CONCAT(
-        N'Bruno seed: expected 4 student and 5 staff identification codes, found ',
+        N'Bruno seed: expected 5 student and 6 staff identification codes, found ',
         @StudentCodes, N' and ', @StaffCodes);
     THROW 50000, @Message, 1;
 END;

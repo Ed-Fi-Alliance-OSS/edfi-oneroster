@@ -22,8 +22,9 @@ script:pre-request {
 }
 
 tests {
-  // tests/bruno/seed adds this staff member before the run, with SSN, Medicaid, State, District and
-  // custom-namespace identification codes. Only State and District are mapped to TRUE
+  // tests/bruno/seed adds this staff member before the run, with SSN, Medicaid, State, District and two custom
+  // identification codes: Badge, which has no mapping, and Hidden, mapped to both TRUE and FALSE
+  // (FALSE takes precedence). Only State and District are mapped to TRUE alone
   // (02_descriptorMappings.sql), so userIds must hold the unique ID followed by those two,
   // sorted by identification system.
   const users = res.getBody()?.users || [];
