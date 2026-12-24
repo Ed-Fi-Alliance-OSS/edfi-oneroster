@@ -53,7 +53,7 @@ directory structure.
 ## Prerequisites
 
 - **SQL Server 2016 or later** (required for JSON support)
-- **Ed-Fi ODS** with Data Standard 5.0 or later
+- **Ed-Fi ODS** with Data Standard 4.0, 5.0–5.2, or 6.1
 - **SQL Server Agent** service running (for automated refreshes)
 - **Database permissions** for creating schemas, tables, procedures, and jobs
 
@@ -66,7 +66,7 @@ directory structure.
 ```bash
 # Ensure your .env.deploy file has MSSQL connection settings
 # Then run the automated deployment script
-node standard/deploy-mssql.js [ds4|ds5]
+node standard/deploy-mssql.js [ds4|ds5|ds6]   # ds5 (Data Standard 5.x) when omitted
 ```
 
 The Node.js deployment script provides:
