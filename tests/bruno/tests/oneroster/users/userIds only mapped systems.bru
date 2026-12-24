@@ -1,0 +1,56 @@
+meta {
+  name: userIds only mapped systems
+  type: http
+  seq: 10
+}
+
+get {
+  url: {{oneRosterUrl}}/{{rosterPath}}/users?limit=10000&offset=0&fields=sourcedId,roles,userIds
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{lea-odsApiToken}}
+}
+
+script:pre-request {
+  const token = bru.getEnvVar('lea-odsApiToken');
+  if (!token) {
+    throw new Error('Run the oauth folder to populate accessToken before calling OneRoster endpoints.');
+  }
+}
+
+tests {
+  // userIds holds the Ed-Fi unique ID first, then only identification codes whose system
+  // is mapped to TRUE (02_descriptorMappings.sql). The sample data records SSNs for
+  // students, so this fails if unmapped or FALSE systems leak through.
+  const UNIQUE_ID_TYPES = ['studentUniqueId', 'staffUniqueId', 'contactUniqueId', 'parentUniqueId'];
+  const MAPPED_TRUE = ['State', 'District', 'School', 'Local', 'Student Number'];
+  const users = res.getBody()?.users || [];
+
+  test("request succeeded", function() {
+    expect(res.getStatus()).to.equal(200);
+    expect(users.length).to.be.above(0);
+  });
+
+  test("unique ID comes first", function() {
+    const bad = users
+      .filter(u => !Array.isArray(u.userIds) || !UNIQUE_ID_TYPES.includes(u.userIds[0]?.type))
+      .map(u => u.sourcedId);
+    expect(bad, 'users whose first userIds entry is not the unique ID').to.deep.equal([]);
+  });
+
+  test("no unmapped or excluded identification systems", function() {
+    const leaked = users.flatMap(u => (u.userIds || []).slice(1)
+      .filter(id => !MAPPED_TRUE.includes(id.type))
+      .map(id => `${u.sourcedId}: ${id.type}`));
+    expect(leaked, 'identification codes that should not be returned').to.deep.equal([]);
+  });
+
+  test("codes mapped to TRUE are still returned", function() {
+    const kept = users.filter(u => (u.userIds || []).length > 1).length;
+    console.log("users with identification codes besides the unique ID: " + kept);
+    expect(kept, 'users with a mapped identification code').to.be.above(0);
+  });
+}

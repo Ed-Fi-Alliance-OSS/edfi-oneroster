@@ -40,6 +40,18 @@ student_ids as (
     from edfi.studenteducationorganizationassociationstudentidentifica_c15030 seoa_sid
 		join edfi.descriptor studentIDsystemDescriptor
             on seoa_sid.studentIdentificationSystemDescriptorId=studentIDsystemDescriptor.descriptorId
+        -- Only identification systems mapped to TRUE (see 02_descriptorMappings.sql).
+        join edfi.descriptormapping mappedstudentidsystem
+            on mappedstudentidsystem.value = studentIDsystemDescriptor.codevalue
+            and mappedstudentidsystem.namespace = studentIDsystemDescriptor.namespace
+            and mappedstudentidsystem.mappednamespace = 'uri://1edtech.org/oneroster12/StudentIdentificationSystemDescriptor'
+            and mappedstudentidsystem.mappedvalue = 'TRUE'
+            -- FALSE takes precedence: a value mapped to both is hidden.
+            and not exists (select 1 from edfi.descriptormapping hiddenstudentidsystem
+                            where hiddenstudentidsystem.value = studentIDsystemDescriptor.codevalue
+                              and hiddenstudentidsystem.namespace = studentIDsystemDescriptor.namespace
+                              and hiddenstudentidsystem.mappednamespace = 'uri://1edtech.org/oneroster12/StudentIdentificationSystemDescriptor'
+                              and hiddenstudentidsystem.mappedvalue = 'FALSE')
     group by 1,2
 ),
 student_email as (
@@ -353,6 +365,18 @@ staff_ids as (
     from edfi.staffidentificationcode
 		join edfi.descriptor staffIDsystemDescriptor
             on staffidentificationcode.staffIdentificationSystemDescriptorId=staffIDsystemDescriptor.descriptorId
+        -- Only identification systems mapped to TRUE (see 02_descriptorMappings.sql).
+        join edfi.descriptormapping mappedstaffidsystem
+            on mappedstaffidsystem.value = staffIDsystemDescriptor.codevalue
+            and mappedstaffidsystem.namespace = staffIDsystemDescriptor.namespace
+            and mappedstaffidsystem.mappednamespace = 'uri://1edtech.org/oneroster12/StaffIdentificationSystemDescriptor'
+            and mappedstaffidsystem.mappedvalue = 'TRUE'
+            -- FALSE takes precedence: a value mapped to both is hidden.
+            and not exists (select 1 from edfi.descriptormapping hiddenstaffidsystem
+                            where hiddenstaffidsystem.value = staffIDsystemDescriptor.codevalue
+                              and hiddenstaffidsystem.namespace = staffIDsystemDescriptor.namespace
+                              and hiddenstaffidsystem.mappednamespace = 'uri://1edtech.org/oneroster12/StaffIdentificationSystemDescriptor'
+                              and hiddenstaffidsystem.mappedvalue = 'FALSE')
     group by 1
 ),
 -- splitting this into two models to support customizable org guids

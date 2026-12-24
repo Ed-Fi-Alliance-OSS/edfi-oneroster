@@ -216,6 +216,18 @@ BEGIN
                 seoa_sid2.IdentificationCode AS identifier
              FROM edfi.StudentEducationOrganizationAssociationStudentIdentificationCode seoa_sid2
                 JOIN edfi.Descriptor d2 ON seoa_sid2.StudentIdentificationSystemDescriptorId = d2.DescriptorId
+                -- Only identification systems mapped to TRUE (see 02_descriptorMappings.sql).
+                JOIN edfi.descriptormapping mappedstudentidsystem
+                    ON mappedstudentidsystem.value = d2.CodeValue
+                    AND mappedstudentidsystem.namespace = d2.Namespace
+                    AND mappedstudentidsystem.mappednamespace = 'uri://1edtech.org/oneroster12/StudentIdentificationSystemDescriptor'
+                    AND mappedstudentidsystem.mappedvalue = 'TRUE'
+                    -- FALSE takes precedence: a value mapped to both is hidden.
+                    AND NOT EXISTS (SELECT 1 FROM edfi.descriptormapping hiddenstudentidsystem
+                                    WHERE hiddenstudentidsystem.value = d2.CodeValue
+                                      AND hiddenstudentidsystem.namespace = d2.Namespace
+                                      AND hiddenstudentidsystem.mappednamespace = 'uri://1edtech.org/oneroster12/StudentIdentificationSystemDescriptor'
+                                      AND hiddenstudentidsystem.mappedvalue = 'FALSE')
              WHERE seoa_sid2.StudentUSI = seoa_sid.StudentUSI
                AND seoa_sid2.EducationOrganizationId = seoa_sid.EducationOrganizationId
              ORDER BY d2.CodeValue
@@ -359,6 +371,18 @@ BEGIN
                             sic.IdentificationCode AS [identifier]
                          FROM edfi.StaffIdentificationCode sic
                          JOIN edfi.Descriptor d ON sic.StaffIdentificationSystemDescriptorId = d.DescriptorId
+                         -- Only identification systems mapped to TRUE (see 02_descriptorMappings.sql).
+                         JOIN edfi.descriptormapping mappedstaffidsystem
+                             ON mappedstaffidsystem.value = d.CodeValue
+                             AND mappedstaffidsystem.namespace = d.Namespace
+                             AND mappedstaffidsystem.mappednamespace = 'uri://1edtech.org/oneroster12/StaffIdentificationSystemDescriptor'
+                             AND mappedstaffidsystem.mappedvalue = 'TRUE'
+                             -- FALSE takes precedence: a value mapped to both is hidden.
+                             AND NOT EXISTS (SELECT 1 FROM edfi.descriptormapping hiddenstaffidsystem
+                                             WHERE hiddenstaffidsystem.value = d.CodeValue
+                                               AND hiddenstaffidsystem.namespace = d.Namespace
+                                               AND hiddenstaffidsystem.mappednamespace = 'uri://1edtech.org/oneroster12/StaffIdentificationSystemDescriptor'
+                                               AND hiddenstaffidsystem.mappedvalue = 'FALSE')
                          WHERE sic.StaffUSI = staff_main.StaffUSI
                          ORDER BY d.CodeValue
                          FOR JSON PATH)

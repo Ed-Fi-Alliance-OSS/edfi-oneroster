@@ -58,3 +58,15 @@ insert into edfi.descriptor (namespace,                                      cod
                        ('uri://1edtech.org/oneroster12/TermDescriptor', 'schoolYear',    'OneRoster 1.2 SessionTypeEnum value schoolYear',    'Used with DescriptorMappings to map Ed-Fi TermDescriptor values to the OneRoster 1.2 SessionTypeEnum value schoolYear',    'edfi.TermDescriptor'),
                        ('uri://1edtech.org/oneroster12/TermDescriptor', 'term',          'OneRoster 1.2 SessionTypeEnum value term',          'Used with DescriptorMappings to map Ed-Fi TermDescriptor values to the OneRoster 1.2 SessionTypeEnum value term',          'edfi.TermDescriptor')
 on conflict do nothing;
+
+-- StaffIdentificationSystemDescriptor (Identification systems: TRUE codes are returned in userIds; FALSE or unmapped codes never are.)
+insert into edfi.descriptor (namespace, codevalue, shortdescription, description, discriminator)
+                values ('uri://1edtech.org/oneroster12/StaffIdentificationSystemDescriptor', 'TRUE',  'IS included in OneRoster userIds',  'Used with DescriptorMappings; denotes Ed-Fi StaffIdentificationSystemDescriptor values whose identification codes are returned in OneRoster userIds',                         'edfi.StaffIdentificationSystemDescriptor'),
+                       ('uri://1edtech.org/oneroster12/StaffIdentificationSystemDescriptor', 'FALSE', 'NOT included in OneRoster userIds', 'Used with DescriptorMappings; denotes Ed-Fi StaffIdentificationSystemDescriptor values whose identification codes are never returned in OneRoster userIds (for example SSN)', 'edfi.StaffIdentificationSystemDescriptor')
+on conflict do nothing;
+
+-- StudentIdentificationSystemDescriptor (Identification systems: TRUE codes are returned in userIds; FALSE or unmapped codes never are.)
+insert into edfi.descriptor (namespace, codevalue, shortdescription, description, discriminator)
+                values ('uri://1edtech.org/oneroster12/StudentIdentificationSystemDescriptor', 'TRUE',  'IS included in OneRoster userIds',  'Used with DescriptorMappings; denotes Ed-Fi StudentIdentificationSystemDescriptor values whose identification codes are returned in OneRoster userIds',                         'edfi.StudentIdentificationSystemDescriptor'),
+                       ('uri://1edtech.org/oneroster12/StudentIdentificationSystemDescriptor', 'FALSE', 'NOT included in OneRoster userIds', 'Used with DescriptorMappings; denotes Ed-Fi StudentIdentificationSystemDescriptor values whose identification codes are never returned in OneRoster userIds (for example SSN)', 'edfi.StudentIdentificationSystemDescriptor')
+on conflict do nothing;
