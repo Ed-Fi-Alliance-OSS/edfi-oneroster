@@ -227,6 +227,12 @@ BEGIN
                     AND mappedstudentidsystem.namespace = d2.Namespace
                     AND mappedstudentidsystem.mappednamespace = 'uri://1edtech.org/oneroster12/StudentIdentificationSystemDescriptor'
                     AND mappedstudentidsystem.mappedvalue = 'TRUE'
+                    -- FALSE takes precedence: a value mapped to both is hidden.
+                    AND NOT EXISTS (SELECT 1 FROM edfi.descriptormapping hiddenstudentidsystem
+                                    WHERE hiddenstudentidsystem.value = d2.CodeValue
+                                      AND hiddenstudentidsystem.namespace = d2.Namespace
+                                      AND hiddenstudentidsystem.mappednamespace = 'uri://1edtech.org/oneroster12/StudentIdentificationSystemDescriptor'
+                                      AND hiddenstudentidsystem.mappedvalue = 'FALSE')
              WHERE sid2.StudentUSI = sid.StudentUSI
                AND sid2.EducationOrganizationId = sid.EducationOrganizationId
              ORDER BY d2.CodeValue
@@ -414,6 +420,12 @@ BEGIN
                              AND mappedstaffidsystem.namespace = d.Namespace
                              AND mappedstaffidsystem.mappednamespace = 'uri://1edtech.org/oneroster12/StaffIdentificationSystemDescriptor'
                              AND mappedstaffidsystem.mappedvalue = 'TRUE'
+                             -- FALSE takes precedence: a value mapped to both is hidden.
+                             AND NOT EXISTS (SELECT 1 FROM edfi.descriptormapping hiddenstaffidsystem
+                                             WHERE hiddenstaffidsystem.value = d.CodeValue
+                                               AND hiddenstaffidsystem.namespace = d.Namespace
+                                               AND hiddenstaffidsystem.mappednamespace = 'uri://1edtech.org/oneroster12/StaffIdentificationSystemDescriptor'
+                                               AND hiddenstaffidsystem.mappedvalue = 'FALSE')
                          WHERE sic.StaffUSI = drv.StaffUSI
                            AND (drv.EducationOrganizationId IS NULL
                                 OR sic.EducationOrganizationId = drv.EducationOrganizationId)

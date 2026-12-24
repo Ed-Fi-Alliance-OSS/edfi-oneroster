@@ -46,6 +46,12 @@ student_ids as (
             and mappedstudentidsystem.namespace = studentIDsystemDescriptor.namespace
             and mappedstudentidsystem.mappednamespace = 'uri://1edtech.org/oneroster12/StudentIdentificationSystemDescriptor'
             and mappedstudentidsystem.mappedvalue = 'TRUE'
+            -- FALSE takes precedence: a value mapped to both is hidden.
+            and not exists (select 1 from edfi.descriptormapping hiddenstudentidsystem
+                            where hiddenstudentidsystem.value = studentIDsystemDescriptor.codevalue
+                              and hiddenstudentidsystem.namespace = studentIDsystemDescriptor.namespace
+                              and hiddenstudentidsystem.mappednamespace = 'uri://1edtech.org/oneroster12/StudentIdentificationSystemDescriptor'
+                              and hiddenstudentidsystem.mappedvalue = 'FALSE')
     group by 1,2
 ),
 -- DS 6.1: studenteducationorganizationassociationelectronicmail was renamed to
@@ -347,6 +353,12 @@ staff_ids_base as (
             and mappedstaffidsystem.namespace = staffIDsystemDescriptor.namespace
             and mappedstaffidsystem.mappednamespace = 'uri://1edtech.org/oneroster12/StaffIdentificationSystemDescriptor'
             and mappedstaffidsystem.mappedvalue = 'TRUE'
+            -- FALSE takes precedence: a value mapped to both is hidden.
+            and not exists (select 1 from edfi.descriptormapping hiddenstaffidsystem
+                            where hiddenstaffidsystem.value = staffIDsystemDescriptor.codevalue
+                              and hiddenstaffidsystem.namespace = staffIDsystemDescriptor.namespace
+                              and hiddenstaffidsystem.mappednamespace = 'uri://1edtech.org/oneroster12/StaffIdentificationSystemDescriptor'
+                              and hiddenstaffidsystem.mappedvalue = 'FALSE')
 ),
 staff_ids as (
     select
