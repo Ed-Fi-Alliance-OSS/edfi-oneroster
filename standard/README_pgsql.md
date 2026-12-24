@@ -29,6 +29,7 @@ PG_STATEMENT_TIMEOUT=120000
 node standard/deploy-pgsql.js        # Deploy DS5 (default)
 node standard/deploy-pgsql.js ds5    # Deploy DS5 explicitly
 node standard/deploy-pgsql.js ds4    # Deploy DS4
+node standard/deploy-pgsql.js ds6    # Deploy DS6 (Data Standard 6.1)
 ```
 
 > [!NOTE]

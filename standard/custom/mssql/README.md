@@ -2,7 +2,7 @@
 
 Place implementer-owned `.sql` files in this directory.
 
-The deployment script (`node standard/deploy-mssql.js ds5` or `ds4`) executes files in this folder after all Ed-Fi MSSQL artifacts, including the post-refresh extension framework.
+The deployment script (`node standard/deploy-mssql.js ds4`, `ds5`, or `ds6`) executes files in this folder after all Ed-Fi MSSQL artifacts, including the post-refresh extension framework.
 
 ## Use Case
 
