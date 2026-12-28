@@ -1,0 +1,33 @@
+meta {
+  name: lea client baselines
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{oneRosterUrl}}/{{rosterPath}}/academicSessions?limit=1
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{lea-odsApiToken}}
+}
+
+script:pre-request {
+  if (!bru.getEnvVar('lea-odsApiToken')) {
+    throw new Error('Run the oauth folder to populate lea-odsApiToken before calling OneRoster endpoints.');
+  }
+}
+
+tests {
+  // The request confirms the API answers with this token; runLeaBaselines then
+  // checks the record count of each endpoint, one named test per endpoint.
+  const { runLeaBaselines } = require('./lib/lea-baselines.js');
+  await runLeaBaselines(test, expect, bru, { token: bru.getEnvVar('lea-odsApiToken') });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}
