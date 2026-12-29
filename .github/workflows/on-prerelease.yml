@@ -9,6 +9,8 @@ env:
   DOCKER_USERNAME: ${{ vars.DOCKER_USERNAME }}
   DOCKER_HUB_TOKEN: ${{ secrets.DOCKER_HUB_TOKEN }}
   REF: ${{ github.ref_name }}
+  MANIFEST_FILE: "_manifest/spdx_2.2/manifest.spdx.json"
+  PACKAGE_NAME: "OneRoster"
 
 permissions: read-all
 
@@ -16,6 +18,11 @@ jobs:
   docker-publish:
     name: Publish to Docker Hub
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write          # Sigstore signing (actions/attest)
+      attestations: write      # store the attestation in GitHub
+      artifact-metadata: write # artifact storage record (actions/attest v4)
     outputs:
       TAGVERSION: ${{ steps.prepare-tags.outputs.TAGVERSION }}
     steps:
@@ -24,6 +31,7 @@ jobs:
         with:
           ref: ${{ github.ref }}
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Prepare Tags
         id: prepare-tags
@@ -62,9 +70,11 @@ jobs:
           echo "Docker tags: $APITAGS"
           echo "Image tag tested by the E2E jobs: $TAGVERSION"
           echo "APITAGS=$APITAGS" >> $GITHUB_OUTPUT
+          echo "PACKAGEVERSION=$PACKAGEVERSION" >> $GITHUB_OUTPUT
           echo "TAGVERSION=$TAGVERSION" >> $GITHUB_OUTPUT
 
       - name: Log in to Docker Hub
+        if: github.repository_owner == 'Ed-Fi-Alliance-OSS'
         uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f  # v4.6.0
         with:
           username: ${{ env.DOCKER_USERNAME }}
@@ -81,7 +91,53 @@ jobs:
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302  # v6.2.0
         with:
           images: ${{ env.API_IMAGE_NAME }}
+      # The SBOM is generated from the checked-out lockfile (the image installs it
+      # with `npm ci`) and checked before the image is pushed.
+      - name: Generate Software Bill of Materials (SBOM)
+        shell: pwsh
+        env:
+          PACKAGE_VERSION: ${{ steps.prepare-tags.outputs.PACKAGEVERSION }}
+        run: |
+          dotnet tool install --global Microsoft.Sbom.DotNetTool --version 4.1.5
+
+          New-Item -ItemType Directory -Path ./sbom-drop | Out-Null
+          Copy-Item package.json, package-lock.json ./sbom-drop/
+
+          sbom-tool generate `
+              -b ./sbom-drop `
+              -bc ./ `
+              -pn "edfi-oneroster" `
+              -pv $env:PACKAGE_VERSION `
+              -nsb https://ed-fi.org `
+              -m ./ `
+              -ps "Ed-Fi Alliance"
+
+          # pwsh does not stop on a native command failure and the step only
+          # reports the last command's exit code, so check sbom-tool explicitly.
+          if ($LASTEXITCODE -ne 0) { throw "sbom-tool failed with exit code $LASTEXITCODE" }
+
+          Compress-Archive "${{ env.MANIFEST_FILE }}" -DestinationPath "${{ env.PACKAGE_NAME }}-SBOM.zip"
+
+      # A green sbom-tool run can still produce a manifest with only the product in it
+      # (lockfile not found, wrong -bc path, ...). Fail before pushing or attesting.
+      - name: Check SBOM content
+        shell: bash
+        env:
+          MANIFEST: ${{ env.MANIFEST_FILE }}
+          MIN_DEPENDENCIES: "10"
+        run: |
+          jq -e . "$MANIFEST" > /dev/null || { echo "::error::SBOM is not valid JSON: $MANIFEST"; exit 1; }
+          root=$(jq -r '.packages[] | select(.SPDXID == "SPDXRef-RootPackage") | .name' "$MANIFEST")
+          total=$(jq '.packages | length' "$MANIFEST")
+          deps=$(jq --arg r "$root" '[.packages[] | select(.name != $r)] | length' "$MANIFEST")
+          echo "SBOM: $total packages, $deps dependencies (root: $root)"
+          if [ "$deps" -lt "$MIN_DEPENDENCIES" ]; then
+            echo "::error::SBOM lists $deps dependencies (minimum $MIN_DEPENDENCIES). Was sbom-tool run without the lockfile?"
+            exit 1
+          fi
+
       - name: Build and push one-roster api image
+        id: build
         uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a  # v7.3.0
         with:
           context: .
@@ -92,6 +148,94 @@ jobs:
           tags: ${{ steps.prepare-tags.outputs.APITAGS }}
           labels: ${{ steps.metaapi.outputs.labels }}
           push: true
+          # actions/attest below is the single source of attestations for this digest.
+          provenance: false
+          sbom: false
+
+      - name: Attest build provenance
+        id: provenance
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ env.API_IMAGE_NAME }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          push-to-registry: true
+
+      - name: Attest SBOM
+        id: sbom
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ env.API_IMAGE_NAME }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          sbom-path: ${{ env.MANIFEST_FILE }}
+          push-to-registry: true
+
+      - name: Collect release assets
+        shell: bash
+        env:
+          PROVENANCE_BUNDLE: ${{ steps.provenance.outputs.bundle-path }}
+          SBOM_BUNDLE: ${{ steps.sbom.outputs.bundle-path }}
+        run: |
+          mkdir -p release-assets
+          cp "${PACKAGE_NAME}-SBOM.zip" release-assets/
+          cp "$PROVENANCE_BUNDLE" "release-assets/${PACKAGE_NAME}.provenance.sigstore.json"
+          cp "$SBOM_BUNDLE" "release-assets/${PACKAGE_NAME}.sbom.sigstore.json"
+          ls -l release-assets
+
+      # Downstream jobs (E2E, release assets) only run if both attestations verify.
+      - name: Self-verify attestations
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IMAGE: ${{ env.API_IMAGE_NAME }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          gh --version
+          # The attestations API can take a few seconds to index a new attestation.
+          verify() {
+            for _ in 1 2 3; do
+              if gh attestation verify "$@"; then
+                echo "Verified: $*"
+                return 0
+              fi
+              sleep 10
+            done
+            return 1
+          }
+          # The SBOM predicate type follows the SPDX version sbom-tool emits (SPDX 2.2).
+          verify "oci://${IMAGE}@${DIGEST}" -R "$GITHUB_REPOSITORY"
+          verify "oci://${IMAGE}@${DIGEST}" -R "$GITHUB_REPOSITORY" --predicate-type https://spdx.dev/Document/v2.2
+
+      - name: Upload release assets as Artifacts
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: "${{ env.PACKAGE_NAME }}-ReleaseAssets"
+          path: release-assets/
+          if-no-files-found: error
+          retention-days: 30
+
+  # Only this job holds a write token. The bundles are offline copies of attestations
+  # already stored in GitHub, so verification does not depend on this handoff.
+  release-assets:
+    name: Attach SBOM and attestations to the release
+    needs: docker-publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download release assets
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: "${{ env.PACKAGE_NAME }}-ReleaseAssets"
+          path: release-assets
+
+      - name: Upload to the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }} # no checkout in this job, so gh cannot infer the repo
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release upload "$TAG" release-assets/* --clobber
 
   bruno-e2e:
     name: Bruno E2E Tests (${{ matrix.db-type }}, ${{ matrix.install-type }}, Data Standard ${{ matrix.version }})
