@@ -134,7 +134,12 @@ USING (VALUES
     ('uri://ed-fi.org/StaffClassificationDescriptor', 'State Administrator', 'uri://1edtech.org/oneroster12/StaffClassificationDescriptor', 'districtAdministrator', 'edfi.StaffClassificationDescriptor'),
     ('uri://ed-fi.org/StaffClassificationDescriptor', 'Substitute Teacher', 'uri://1edtech.org/oneroster12/StaffClassificationDescriptor', 'teacher', 'edfi.StaffClassificationDescriptor'),
     ('uri://ed-fi.org/StaffClassificationDescriptor', 'Superintendent', 'uri://1edtech.org/oneroster12/StaffClassificationDescriptor', 'districtAdministrator', 'edfi.StaffClassificationDescriptor'),
-    ('uri://ed-fi.org/StaffClassificationDescriptor', 'Teacher', 'uri://1edtech.org/oneroster12/StaffClassificationDescriptor', 'teacher', 'edfi.StaffClassificationDescriptor')
+    ('uri://ed-fi.org/StaffClassificationDescriptor', 'Teacher', 'uri://1edtech.org/oneroster12/StaffClassificationDescriptor', 'teacher', 'edfi.StaffClassificationDescriptor'),
+    ('uri://ed-fi.org/StaffClassificationDescriptor', 'School Psychologist', 'uri://1edtech.org/oneroster12/StaffClassificationDescriptor', 'counselor', 'edfi.StaffClassificationDescriptor'),
+    ('uri://ed-fi.org/StaffClassificationDescriptor', 'Student Support Services Staff (w/o Psychology)', 'uri://1edtech.org/oneroster12/StaffClassificationDescriptor', 'counselor', 'edfi.StaffClassificationDescriptor'),
+    ('uri://ed-fi.org/StaffClassificationDescriptor', 'Library/Media Support Staff', 'uri://1edtech.org/oneroster12/StaffClassificationDescriptor', 'aide', 'edfi.StaffClassificationDescriptor'),
+    ('uri://ed-fi.org/StaffClassificationDescriptor', 'Librarian/Media Specialist', 'uri://1edtech.org/oneroster12/StaffClassificationDescriptor', 'teacher', 'edfi.StaffClassificationDescriptor'),
+    ('uri://ed-fi.org/StaffClassificationDescriptor', 'Instr Coordinator and Supervisor to the Staff', 'uri://1edtech.org/oneroster12/StaffClassificationDescriptor', 'teacher', 'edfi.StaffClassificationDescriptor')
 ) AS source ([namespace], value, mappednamespace, mappedvalue, discriminator)
 ON target.[namespace] = source.[namespace] AND target.value = source.value
    AND target.mappednamespace = source.mappednamespace
@@ -142,6 +147,17 @@ WHEN NOT MATCHED THEN
     INSERT ([namespace], value, mappednamespace, mappedvalue, discriminator)
     VALUES (source.[namespace], source.value, source.mappednamespace, source.mappedvalue, source.discriminator);
 GO
+
+-- Left unmapped on purpose: too broad to map reliably. Staff whose classifications are all
+-- unmapped get role 'teacher' if they teach any section, and are left out of /users if they
+-- teach none. Add a mapping for these values to give such staff a role.
+-- All Other Support Staff
+-- Support Services Staff
+-- Missing
+-- LEA Specialist
+-- Operational Support
+-- Other
+-- School Specialist
 
 -- StaffIdentificationSystemDescriptor mapping: TRUE = returned in userIds. Unmapped values are never returned.
 MERGE edfi.descriptormapping AS target

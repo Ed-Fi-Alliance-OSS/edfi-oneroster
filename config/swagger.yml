@@ -1715,6 +1715,9 @@ components:
         - status
         - dateLastModified
         - enabledUser
+        - givenName
+        - familyName
+        - roles
       properties:
         sourcedId:
           description: 9877728989-ABF-0001
@@ -1803,60 +1806,11 @@ components:
           type: string
         roles:
           description: Role(s) for which the user is enrolled, with one entry per
-            organization. Null when the user has no organization associations.
+            organization (a school, or the district for staff with no school).
           type: array
-          nullable: true
+          minItems: 1
           items:
-            type: object
-            required:
-              - roleType
-              - role
-              - org
-            properties:
-              roleType:
-                description: Only one role should be designated as the primary role for an org.
-                type: string
-                enum:
-                  - primary
-                  - secondary
-              role:
-                description: See subsection 5.4 for the enumeration list. Null when the
-                  source classification has no mapping to the OneRoster vocabulary.
-                type: string
-                nullable: true
-                enum:
-                  - aide
-                  - counselor
-                  - districtAdministrator
-                  - guardian
-                  - parent
-                  - principal
-                  - proctor
-                  - relative
-                  - siteAdministrator
-                  - student
-                  - systemAdministrator
-                  - teacher
-                  - null
-              org:
-                description: Link to the org for which the role applies.
-                type: object
-                required:
-                  - href
-                  - sourcedId
-                  - type
-                properties:
-                  href:
-                    description: /orgs/9877728989-ABF-0001
-                    type: string
-                  sourcedId:
-                    description: 9877728989-ABF-0001
-                    type: string
-                  type:
-                    description: org
-                    type: string
-                    enum:
-                      - org
+            $ref: "#/components/schemas/role"
         userProfiles:
           description: Profiles held by the user in external systems.  Not derivable from
             the Ed-Fi ODS; always null.
@@ -2297,8 +2251,8 @@ components:
             - "01655"
             - "01656"
     # Role is not a Base subclass in the OneRoster 1.2 binding (subsection 5.3.16),
-    # so it carries no sourcedId, status, dateLastModified or metadata. It describes
-    # the structure inlined under user.roles.
+    # so it carries no sourcedId, status, dateLastModified or metadata. user.roles
+    # items reference it. The service returns roleType, role and org only.
     role:
       type: object
       required:

@@ -107,17 +107,20 @@ select v.* from (
                               ('uri://ed-fi.org/StaffClassificationDescriptor', 'State Administrator',                 'uri://1edtech.org/oneroster12/StaffClassificationDescriptor', 'districtAdministrator', 'edfi.StaffClassificationDescriptor'),
                               ('uri://ed-fi.org/StaffClassificationDescriptor', 'Substitute Teacher',                  'uri://1edtech.org/oneroster12/StaffClassificationDescriptor', 'teacher',               'edfi.StaffClassificationDescriptor'),
                               ('uri://ed-fi.org/StaffClassificationDescriptor', 'Superintendent',                      'uri://1edtech.org/oneroster12/StaffClassificationDescriptor', 'districtAdministrator', 'edfi.StaffClassificationDescriptor'),
-                              ('uri://ed-fi.org/StaffClassificationDescriptor', 'Teacher',                             'uri://1edtech.org/oneroster12/StaffClassificationDescriptor', 'teacher',               'edfi.StaffClassificationDescriptor')
+                              ('uri://ed-fi.org/StaffClassificationDescriptor', 'Teacher',                             'uri://1edtech.org/oneroster12/StaffClassificationDescriptor', 'teacher',               'edfi.StaffClassificationDescriptor'),
+                              ('uri://ed-fi.org/StaffClassificationDescriptor', 'School Psychologist',                 'uri://1edtech.org/oneroster12/StaffClassificationDescriptor', 'counselor',             'edfi.StaffClassificationDescriptor'),
+                              ('uri://ed-fi.org/StaffClassificationDescriptor', 'Student Support Services Staff (w/o Psychology)', 'uri://1edtech.org/oneroster12/StaffClassificationDescriptor', 'counselor',             'edfi.StaffClassificationDescriptor'),
+                              ('uri://ed-fi.org/StaffClassificationDescriptor', 'Library/Media Support Staff',         'uri://1edtech.org/oneroster12/StaffClassificationDescriptor', 'aide',                  'edfi.StaffClassificationDescriptor'),
+                              ('uri://ed-fi.org/StaffClassificationDescriptor', 'Librarian/Media Specialist',          'uri://1edtech.org/oneroster12/StaffClassificationDescriptor', 'teacher',               'edfi.StaffClassificationDescriptor'),
+                              ('uri://ed-fi.org/StaffClassificationDescriptor', 'Instr Coordinator and Supervisor to the Staff', 'uri://1edtech.org/oneroster12/StaffClassificationDescriptor', 'teacher',               'edfi.StaffClassificationDescriptor')
 ) as v (namespace, value, mappednamespace, mappedvalue, discriminator)
 where not exists (select 1 from edfi.descriptormapping m
                   where m.namespace = v.namespace and m.value = v.value and m.mappednamespace = v.mappednamespace);
 
--- { "namespace": "uri://ed-fi.org/StaffClassificationDescriptor", "value": "Librarian/Media Specialist",                      "mappedNamespace": "uri://1edtech.org/oneroster12/StaffClassificationDescriptor", "mappedValue": "?" }
--- { "namespace": "uri://ed-fi.org/StaffClassificationDescriptor", "value": "Library/Media Support Staff",                     "mappedNamespace": "uri://1edtech.org/oneroster12/StaffClassificationDescriptor", "mappedValue": "?" }
--- { "namespace": "uri://ed-fi.org/StaffClassificationDescriptor", "value": "School Psychologist",                             "mappedNamespace": "uri://1edtech.org/oneroster12/StaffClassificationDescriptor", "mappedValue": "?" }
--- { "namespace": "uri://ed-fi.org/StaffClassificationDescriptor", "value": "Student Support Services Staff (w/o Psychology)", "mappedNamespace": "uri://1edtech.org/oneroster12/StaffClassificationDescriptor", "mappedValue": "?" }
+-- Left unmapped on purpose: too broad to map reliably. Staff whose classifications are all
+-- unmapped get role 'teacher' if they teach any section, and are left out of /users if they
+-- teach none. Add a mapping for these values to give such staff a role.
 -- { "namespace": "uri://ed-fi.org/StaffClassificationDescriptor", "value": "All Other Support Staff",                         "mappedNamespace": "uri://1edtech.org/oneroster12/StaffClassificationDescriptor", "mappedValue": "?" }
--- { "namespace": "uri://ed-fi.org/StaffClassificationDescriptor", "value": "Instr Coordinator and Supervisor to the Staff",   "mappedNamespace": "uri://1edtech.org/oneroster12/StaffClassificationDescriptor", "mappedValue": "?" }
 -- { "namespace": "uri://ed-fi.org/StaffClassificationDescriptor", "value": "Missing",                                         "mappedNamespace": "uri://1edtech.org/oneroster12/StaffClassificationDescriptor", "mappedValue": "?" }
 -- { "namespace": "uri://ed-fi.org/StaffClassificationDescriptor", "value": "LEA Specialist",                                  "mappedNamespace": "uri://1edtech.org/oneroster12/StaffClassificationDescriptor", "mappedValue": "?" }
 -- { "namespace": "uri://ed-fi.org/StaffClassificationDescriptor", "value": "Operational Support",                             "mappedNamespace": "uri://1edtech.org/oneroster12/StaffClassificationDescriptor", "mappedValue": "?" }
