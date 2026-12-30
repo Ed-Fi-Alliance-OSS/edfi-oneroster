@@ -143,15 +143,15 @@ The most complex view — students, staff, and parents (`edfi.contact`) `UNION A
 
 ## Subset endpoints
 
-These are not separate objects — `oneRosterController.js` serves them from a base object with a fixed `extraWhere` filter:
+These are not separate objects — `oneRosterController.js` serves them from a base object with a fixed `extraWhere` condition (a knex `where` object):
 
 | Endpoint | Source object | Filter |
 |---|---|---|
-| `schools` | `orgs` | `type='school'` |
-| `students` | `users` | `role='student'` |
-| `teachers` | `users` | `role='teacher'` |
-| `terms` | `academicsessions` | `type='term'` |
-| `gradingPeriods` | `academicsessions` | `type='gradingPeriod'` |
+| `schools` | `orgs` | `{ type: 'school' }` |
+| `students` | `users` | `{ role: 'student' }` |
+| `teachers` | `users` | `{ role: 'teacher' }` |
+| `terms` | `academicsessions` | `{ type: 'term' }` |
+| `gradingPeriods` | `academicsessions` | `{ type: 'gradingPeriod' }` |
 
 ## Engines & refresh
 

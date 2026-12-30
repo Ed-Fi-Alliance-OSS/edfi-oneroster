@@ -44,6 +44,15 @@ const BY_ID_HANDLERS = [
   ['teachersOne', 'user'],
 ];
 
+// Subset endpoints and the condition each adds to its parent collection's query
+const SUBSET_HANDLERS = [
+  ['gradingPeriods', { type: 'gradingPeriod' }],
+  ['terms', { type: 'term' }],
+  ['schools', { type: 'school' }],
+  ['students', { role: 'student' }],
+  ['teachers', { role: 'teacher' }],
+];
+
 describe('oneRosterController by-id endpoints', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -58,6 +67,17 @@ describe('oneRosterController by-id endpoints', () => {
 
     expect(res.status).not.toHaveBeenCalled();
     expect(res.json).toHaveBeenCalledWith({ [wrapper]: record });
+  });
+
+  test.each(SUBSET_HANDLERS)('%s limits the collection and by-id queries to %p', async (handler, extraWhere) => {
+    mockQueryMany.mockResolvedValueOnce([]);
+    mockQueryOne.mockResolvedValueOnce({ sourcedId: 'abc123' });
+
+    await controller[handler]({ ...createReq(), query: {} }, createRes());
+    await controller[`${handler}One`](createReq(), createRes());
+
+    expect(mockQueryMany).toHaveBeenCalledWith(expect.any(String), expect.anything(), {}, extraWhere, []);
+    expect(mockQueryOne).toHaveBeenCalledWith(expect.any(String), 'abc123', extraWhere, [], expect.anything());
   });
 
   test('returns 404 in the imsx envelope when the record is not found', async () => {

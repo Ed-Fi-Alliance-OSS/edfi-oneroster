@@ -509,24 +509,19 @@ class OneRosterQueryService {
   }
 
   /**
-   * Apply extra WHERE conditions (for subset endpoints)
+   * Apply the extra column = value conditions of a subset endpoint (e.g. { role: 'student' }).
+   * Anything else is a programming error: ignoring it would return the whole collection.
    */
   applyExtraWhere(query, extraWhere) {
     if (!extraWhere) {
       return query;
     }
 
-    // If it's a string, use whereRaw
-    if (typeof extraWhere === 'string') {
-      return query.whereRaw(extraWhere);
+    if (typeof extraWhere !== 'object' || Array.isArray(extraWhere)) {
+      throw new TypeError('extraWhere must be an object of column = value conditions');
     }
 
-    // If it's an object, use where
-    if (typeof extraWhere === 'object') {
-      return query.where(extraWhere);
-    }
-
-    return query;
+    return query.where(extraWhere);
   }
 
   /**

@@ -123,42 +123,8 @@ function extractTenantMiddleware(req, res, next) {
   next();
 }
 
-/**
- * Middleware to require OdsInstanceId from JWT (returns 403 if not present)
- * Use this on routes that require database access
- */
-function requireOdsInstanceMiddleware(req, res, next) {
-  if (!req.odsInstanceId) {
-    return res.status(403).json({
-      imsx_codeMajor: 'failure',
-      imsx_severity: 'error',
-      imsx_description: 'ODS Instance identifier is required but was not found in JWT token',
-      imsx_codeMinor: 'unauthorized'
-    });
-  }
-  next();
-}
-
-/**
- * Middleware to require tenant ID (returns 400 if not present when multi-tenancy enabled)
- * Use this on routes that must have a tenant ID in multi-tenant mode
- */
-function requireTenantMiddleware(req, res, next) {
-  if (isMultiTenancyEnabled() && !req.tenantId) {
-    return res.status(400).json({
-      imsx_codeMajor: 'failure',
-      imsx_severity: 'error',
-      imsx_description: 'Tenant identifier is required but was not provided in the route',
-      imsx_codeMinor: 'invalid_data'
-    });
-  }
-  next();
-}
-
 export {
   extractTenantMiddleware,
-  requireTenantMiddleware,
-  requireOdsInstanceMiddleware,
   extractOdsInstanceIdFromJwt,
   extractTenantFromRoute,
   extractOdsContextFromRoute

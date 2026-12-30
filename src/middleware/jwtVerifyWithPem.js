@@ -1,23 +1,27 @@
+// SPDX-License-Identifier: Apache-2.0
+// Licensed to 1EdTech Consortium, Inc. under one or more agreements.
+// 1EdTech Consortium, Inc. licenses this file to you under the Apache License, Version 2.0.
+// See the LICENSE and NOTICES files in the project root for more information.
+
 import { jwtVerify, importSPKI } from 'jose';
 import { getLogger } from '../utils/logger.js';
 
 const logger = getLogger('JwtVerifyWithPem');
 
+function normalizeIssuer(iss) {
+  return iss ? iss.replace(/\/+$/, '') : iss;
+}
+
 /**
- * Middleware to verify JWT using a PEM-encoded public key from config
+ * Middleware to verify an RS256 JWT using a PEM-encoded public key from config
  * @param {string} publicKeyPem - PEM-encoded public key
  * @param {string} audience - Expected audience
  * @param {string} issuer - Expected issuer
  * @returns Express middleware
  */
-function normalizeIssuer(iss) {
-  return iss ? iss.replace(/\/+$/, '') : iss;
-}
-
 function jwtVerifyWithPem(publicKeyPem, audience, issuer) {
   // Replace escaped newlines with real newlines for PEM
   const fixedPem = publicKeyPem.replace(/\\n/g, '\n');
-  const algorithm = process.env.OAUTH2_TOKENSIGNINGALG || 'RS256';
   let publicKeyPromise = null;
 
   function getPublicKey() {
@@ -54,6 +58,7 @@ function jwtVerifyWithPem(publicKeyPem, audience, issuer) {
       const publicKey = await getPublicKey();
       // Accept any issuer, validate manually after
       const { payload } = await jwtVerify(token, publicKey, {
+        algorithms: ['RS256'],
         audience,
         issuer: undefined
       });
