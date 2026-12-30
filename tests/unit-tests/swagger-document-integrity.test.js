@@ -44,6 +44,21 @@ const operations = () =>
   );
 
 describe('config/swagger.yml', () => {
+  test('user.roles is required, non-empty and typed by the role schema (ONEROSTER-118)', () => {
+    const user = doc.components.schemas.user;
+    expect(user.required).toEqual(expect.arrayContaining(['roles', 'givenName', 'familyName']));
+    expect(user.properties.roles.nullable).not.toBe(true);
+    expect(user.properties.roles.minItems).toBe(1);
+    expect(user.properties.roles.items).toEqual({ $ref: '#/components/schemas/role' });
+  });
+
+  test('a role entry always carries a role from the OneRoster vocabulary (ONEROSTER-118)', () => {
+    const role = doc.components.schemas.role;
+    expect(role.required).toEqual(expect.arrayContaining(['roleType', 'role', 'org']));
+    expect(role.properties.role.nullable).not.toBe(true);
+    expect(role.properties.role.enum).not.toContain(null);
+  });
+
   // `schema` is a key of the Parameter, Media Type, and Header objects — never
   // of a Schema Object. Nesting one inside a schema silently discards
   // everything beneath it, leaving the property with no type.

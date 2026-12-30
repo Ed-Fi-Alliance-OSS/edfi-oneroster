@@ -117,9 +117,9 @@ select v.* from (
 where not exists (select 1 from edfi.descriptormapping m
                   where m.namespace = v.namespace and m.value = v.value and m.mappednamespace = v.mappednamespace);
 
--- Left unmapped on purpose: too broad to map reliably. Staff whose classifications are all
--- unmapped get role 'teacher' if they teach any section, and are left out of /users if they
--- teach none. Add a mapping for these values to give such staff a role.
+-- Left unmapped on purpose: too broad to map reliably. Staff with a school association whose
+-- classifications are all unmapped get role 'teacher' if they teach any section, and are left
+-- out of /users if they teach none. Add a mapping for these values to give such staff a role.
 -- { "namespace": "uri://ed-fi.org/StaffClassificationDescriptor", "value": "All Other Support Staff",                         "mappedNamespace": "uri://1edtech.org/oneroster12/StaffClassificationDescriptor", "mappedValue": "?" }
 -- { "namespace": "uri://ed-fi.org/StaffClassificationDescriptor", "value": "Missing",                                         "mappedNamespace": "uri://1edtech.org/oneroster12/StaffClassificationDescriptor", "mappedValue": "?" }
 -- { "namespace": "uri://ed-fi.org/StaffClassificationDescriptor", "value": "LEA Specialist",                                  "mappedNamespace": "uri://1edtech.org/oneroster12/StaffClassificationDescriptor", "mappedValue": "?" }

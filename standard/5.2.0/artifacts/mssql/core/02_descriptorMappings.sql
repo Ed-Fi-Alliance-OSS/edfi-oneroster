@@ -148,9 +148,9 @@ WHEN NOT MATCHED THEN
     VALUES (source.[namespace], source.value, source.mappednamespace, source.mappedvalue, source.discriminator);
 GO
 
--- Left unmapped on purpose: too broad to map reliably. Staff whose classifications are all
--- unmapped get role 'teacher' if they teach any section, and are left out of /users if they
--- teach none. Add a mapping for these values to give such staff a role.
+-- Left unmapped on purpose: too broad to map reliably. Staff with a school association whose
+-- classifications are all unmapped get role 'teacher' if they teach any section, and are left
+-- out of /users if they teach none. Add a mapping for these values to give such staff a role.
 -- All Other Support Staff
 -- Support Services Staff
 -- Missing
