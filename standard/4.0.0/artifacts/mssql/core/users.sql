@@ -389,17 +389,33 @@ BEGIN
         FROM (SELECT DISTINCT StaffUSI FROM edfi.Staff) staff_main;
         CREATE CLUSTERED INDEX IX_tmp_staff_ids ON #staff_ids (StaffUSI);
 
+        -- OneRoster staff roles, highest first (ONEROSTER-168). When one step of the staff
+        -- role resolution finds several mapped classifications, the highest-ranked role wins.
+        -- A role a host maps that isn't listed ranks last, alphabetically. A role's sort key
+        -- (role_key) is its rank digit followed by its name, so MIN over the keys picks the
+        -- winner and still ignores NULLs (unmapped classifications); SUBSTRING(key, 2, ...)
+        -- turns the key back into the role.
+        SELECT role, [rank]
+        INTO #role_rank
+        FROM (VALUES
+            ('districtAdministrator', 1), ('principal', 2), ('siteAdministrator', 3),
+            ('teacher', 4), ('counselor', 5), ('aide', 6)
+        ) AS r(role, [rank]);
+
         -- Staff-classification mapping, deduped to one deterministic MappedValue per
         -- (Namespace, CodeValue) so duplicate DescriptorMapping rows can't fan out the
-        -- classification join. A no-op when there are no duplicate mappings.
+        -- classification join: the highest-ranked role wins. A no-op when there are no
+        -- duplicate mappings.
         SELECT
-            Namespace,
-            Value AS CodeValue,
-            MIN(MappedValue) AS MappedValue
+            m.Namespace,
+            m.Value AS CodeValue,
+            SUBSTRING(MIN(CAST(ISNULL(rr.[rank], 7) AS VARCHAR(1)) + m.MappedValue), 2, 4000) AS MappedValue,
+            MIN(CAST(ISNULL(rr.[rank], 7) AS VARCHAR(1)) + m.MappedValue) AS role_key
         INTO #staff_class_map
-        FROM edfi.DescriptorMapping
-        WHERE MappedNamespace = 'uri://1edtech.org/oneroster12/StaffClassificationDescriptor'
-        GROUP BY Namespace, Value;
+        FROM edfi.DescriptorMapping m
+            LEFT JOIN #role_rank rr ON rr.role = m.MappedValue
+        WHERE m.MappedNamespace = 'uri://1edtech.org/oneroster12/StaffClassificationDescriptor'
+        GROUP BY m.Namespace, m.Value;
         CREATE CLUSTERED INDEX IX_tmp_staff_class_map ON #staff_class_map (CodeValue, Namespace);
 
         -- Staff classification per (staff, school): school-level assignment first,
@@ -412,7 +428,10 @@ BEGIN
             ssa.SchoolId,
             COALESCE(mappedschool.MappedValue, mappedlea.MappedValue) as staff_classification,
             mappedschool.MappedValue as school_classification,
-            mappedlea.MappedValue as lea_classification
+            mappedlea.MappedValue as lea_classification,
+            -- sort keys for picking the highest-ranked role (see #role_rank)
+            mappedschool.role_key as school_role_key,
+            mappedlea.role_key as lea_role_key
         INTO #staff_school_class
         FROM edfi.StaffSchoolAssociation ssa
             JOIN edfi.School school
@@ -438,8 +457,7 @@ BEGIN
 
         -- The staff member's overall role (one per staff): the last fallback for a school
         -- that resolves no role of its own below. Ranks the staff member's classifications
-        -- across all their schools; if several, the lowest-sorting wins (prefers admin over
-        -- teacher).
+        -- across all their schools; if several, the highest-ranked wins (#role_rank).
         SELECT StaffUSI, staff_classification
         INTO #staff_role
         FROM (
@@ -450,8 +468,13 @@ BEGIN
                 -- removes the NULL that SQL Server would sort first (PostgreSQL's ASC puts NULLS
                 -- LAST), which left a NULL role and kept such staff out of /teachers.
                 COALESCE(staff_school.staff_classification, 'teacher') AS staff_classification,
-                ROW_NUMBER() OVER(PARTITION BY staff_school.StaffUSI ORDER BY COALESCE(staff_school.staff_classification, 'teacher')) as seq
+                ROW_NUMBER() OVER(
+                    PARTITION BY staff_school.StaffUSI
+                    ORDER BY ISNULL(overall_rank.[rank], 7), COALESCE(staff_school.staff_classification, 'teacher')
+                ) as seq
             FROM #staff_school_class AS staff_school
+                LEFT JOIN #role_rank overall_rank
+                    ON overall_rank.role = COALESCE(staff_school.staff_classification, 'teacher')
             -- either has a staff_classification, or teaches a section (at any school)
             WHERE staff_school.staff_classification IS NOT NULL
                 OR EXISTS (SELECT 1 FROM #teaching_staff ts WHERE ts.StaffUSI = staff_school.StaffUSI)
@@ -463,11 +486,11 @@ BEGIN
         -- schools carries each school's own role on that school's user row and roles entry.
         -- Resolved per school as:
         --   1. the school's mapped classification from its school-level assignments; several
-        --      resolve to the alphabetically lowest (MIN), and MIN ignores NULLs, so an
-        --      unmapped assignment never displaces a mapped one;
+        --      resolve to the highest-ranked (#role_rank), and an unmapped assignment never
+        --      displaces a mapped one;
         --   2. else the mapped classification of the assignment to the school's LEA. Resolved
         --      apart from step 1 so an LEA role (e.g. districtAdministrator) never outranks a
-        --      mapped school role just because it sorts lower;
+        --      mapped school role just because it ranks higher;
         --   3. else 'teacher' when the staff member teaches a section at that school;
         --   4. else the staff member's overall role (#staff_role), so a school with no
         --      classification of its own keeps the role it had before roles were per school.
@@ -481,8 +504,8 @@ BEGIN
                 ssc.StaffUSI,
                 ssc.SchoolId,
                 COALESCE(
-                    MIN(ssc.school_classification),
-                    MIN(ssc.lea_classification),
+                    SUBSTRING(MIN(ssc.school_role_key), 2, 4000),
+                    SUBSTRING(MIN(ssc.lea_role_key), 2, 4000),
                     CASE WHEN MAX(ts.StaffUSI) IS NOT NULL THEN 'teacher' END
                 ) AS school_role
             FROM #staff_school_class ssc
@@ -494,45 +517,75 @@ BEGIN
             LEFT JOIN #staff_role sr ON per_school.StaffUSI = sr.StaffUSI;
         CREATE CLUSTERED INDEX IX_tmp_staff_school_role ON #staff_school_role (StaffUSI, SchoolId);
 
-        -- Staff org associations, each carrying that school's own classification
-        SELECT DISTINCT
+        -- Staff with no school association get their role from their assignment to a
+        -- district (LEA), with that district as their org: one row per district whose
+        -- classification maps. Several mapped classifications at one district resolve to the
+        -- highest-ranked role.
+        SELECT
+            lea_assign.StaffUSI,
+            lea.LocalEducationAgencyId,
+            SUBSTRING(MIN(mappeddistrict.role_key), 2, 4000) AS staff_classification,
+            MAX(lea_assign.CreateDate) AS CreateDate
+        INTO #district_staff_role
+        FROM edfi.StaffEducationOrganizationAssignmentAssociation lea_assign
+            JOIN edfi.LocalEducationAgency lea
+                ON lea_assign.EducationOrganizationId = lea.LocalEducationAgencyId
+            JOIN edfi.Descriptor districtstaffclassificationdescriptor
+                ON lea_assign.StaffClassificationDescriptorId = districtstaffclassificationdescriptor.DescriptorId
+            JOIN #staff_class_map mappeddistrict
+                ON mappeddistrict.CodeValue = districtstaffclassificationdescriptor.CodeValue
+                AND mappeddistrict.Namespace = districtstaffclassificationdescriptor.Namespace
+        WHERE NOT EXISTS (SELECT 1 FROM edfi.StaffSchoolAssociation ssa WHERE ssa.StaffUSI = lea_assign.StaffUSI)
+        GROUP BY lea_assign.StaffUSI, lea.LocalEducationAgencyId;
+
+        -- Staff org associations: their schools, each carrying that school's own
+        -- classification, and, for staff with no school, their districts. OrgId is a school
+        -- or a district (LEA) ID. UNION also dedupes.
+        SELECT
             ssa.StaffUSI,
-            ssa.SchoolId,
+            ssa.SchoolId AS OrgId,
             sr.staff_classification,
             ssa.CreateDate
         INTO #staff_orgs
         FROM edfi.StaffSchoolAssociation ssa
             LEFT JOIN #staff_school_role sr
                 ON ssa.StaffUSI = sr.StaffUSI
-                AND ssa.SchoolId = sr.SchoolId;
-        CREATE CLUSTERED INDEX IX_tmp_staff_orgs ON #staff_orgs (StaffUSI, SchoolId);
+                AND ssa.SchoolId = sr.SchoolId
+        UNION
+        SELECT
+            StaffUSI,
+            LocalEducationAgencyId AS OrgId,
+            staff_classification,
+            CreateDate
+        FROM #district_staff_role;
+        CREATE CLUSTERED INDEX IX_tmp_staff_orgs ON #staff_orgs (StaffUSI, OrgId);
 
         -- Staff primary org (most recently created assignment)
-        SELECT StaffUSI, SchoolId
+        SELECT StaffUSI, OrgId
         INTO #staff_primary_org
         FROM (
             SELECT
                 so.StaffUSI,
-                so.SchoolId,
+                so.OrgId,
                 ROW_NUMBER() OVER (
                     PARTITION BY so.StaffUSI
-                    ORDER BY so.CreateDate DESC, so.SchoolId
+                    ORDER BY so.CreateDate DESC, so.OrgId
                 ) AS seq
             FROM #staff_orgs so
         ) ranked
         WHERE seq = 1;
         CREATE CLUSTERED INDEX IX_tmp_staff_primary_org ON #staff_primary_org (StaffUSI);
 
-        -- Distinct (staff, school, classification) so multiple associations to the same
+        -- Distinct (staff, org, classification) so multiple associations to the same
         -- school do not duplicate the org in roles.
         SELECT
             StaffUSI,
-            SchoolId,
+            OrgId,
             staff_classification,
-            LOWER(CONVERT(VARCHAR(32), HASHBYTES('MD5', CAST(SchoolId AS VARCHAR(MAX)) COLLATE Latin1_General_BIN), 2)) AS sourcedid
+            LOWER(CONVERT(VARCHAR(32), HASHBYTES('MD5', CAST(OrgId AS VARCHAR(MAX)) COLLATE Latin1_General_BIN), 2)) AS sourcedid
         INTO #staff_orgs_distinct
         FROM #staff_orgs
-        GROUP BY StaffUSI, SchoolId, staff_classification;
+        GROUP BY StaffUSI, OrgId, staff_classification;
         CREATE CLUSTERED INDEX IX_tmp_staff_orgs_distinct ON #staff_orgs_distinct (StaffUSI);
 
         -- roles JSON per staff (set-based STRING_AGG). A NULL classification omits the
@@ -542,25 +595,26 @@ BEGIN
             '[' + STRING_AGG(
                 CAST(
                     '{"roleType":"' +
-                    CASE WHEN spo.SchoolId IS NOT NULL AND sod.SchoolId = spo.SchoolId
+                    CASE WHEN spo.OrgId IS NOT NULL AND sod.OrgId = spo.OrgId
                          THEN 'primary' ELSE 'secondary' END + '"' +
                     ISNULL(',"role":"' + sod.staff_classification + '"', '') +
                     ',"org":{"href":"/orgs/' + sod.sourcedid +
                     '","sourcedId":"' + sod.sourcedid + '","type":"org"}}'
                 AS NVARCHAR(MAX)),
                 ','
-            ) WITHIN GROUP (ORDER BY sod.SchoolId) + ']' AS roles
+            ) WITHIN GROUP (ORDER BY sod.OrgId) + ']' AS roles
         INTO #staff_orgs_agg
         FROM #staff_orgs_distinct sod
             LEFT JOIN #staff_primary_org spo ON spo.StaffUSI = sod.StaffUSI
         GROUP BY sod.StaffUSI;
         CREATE CLUSTERED INDEX IX_tmp_staff_orgs_agg ON #staff_orgs_agg (StaffUSI);
 
-        -- Distinct (staff, school): one user row per school
-        SELECT DISTINCT StaffUSI, SchoolId
-        INTO #staff_school
+        -- Distinct (staff, org): one user row per school, or per district for staff with no
+        -- school, with that org's role
+        SELECT DISTINCT StaffUSI, OrgId, staff_classification
+        INTO #staff_user_orgs
         FROM #staff_orgs;
-        CREATE CLUSTERED INDEX IX_tmp_staff_school ON #staff_school (StaffUSI, SchoolId);
+        CREATE CLUSTERED INDEX IX_tmp_staff_user_orgs ON #staff_user_orgs (StaffUSI, OrgId);
 
         -- ---- Parents --------------------------------------------------------
 
@@ -696,8 +750,10 @@ BEGIN
             LEFT JOIN #student_grade sg ON s.StudentUSI = sg.StudentUSI
             -- dedupe to one row per (student, school): a student with multiple
             -- associations to the same school (e.g. re-enrollments) must not
-            -- duplicate the school-keyed user sourcedId.
-            LEFT JOIN #student_school so ON s.StudentUSI = so.StudentUSI
+            -- duplicate the school-keyed user sourcedId. Inner join: OneRoster requires a
+            -- role, which comes from a school, so students with no school association are
+            -- left out.
+            JOIN #student_school so ON s.StudentUSI = so.StudentUSI
             LEFT JOIN #student_ids si ON s.StudentUSI = si.StudentUSI AND so.SchoolId = si.EducationOrganizationId
             LEFT JOIN #student_orgs_agg soa ON s.StudentUSI = soa.StudentUSI;
 
@@ -711,10 +767,10 @@ BEGIN
                     CONVERT(
                         VARCHAR(4000),
                         CASE
-                            WHEN sso.SchoolId IS NULL THEN
+                            WHEN sso.OrgId IS NULL THEN
                                 'STA-' + CONVERT(VARCHAR(256), st.StaffUniqueId)
                             ELSE
-                                'STA-' + CONVERT(VARCHAR(256), st.StaffUniqueId) + '-' + CONVERT(VARCHAR(20), sso.SchoolId)
+                                'STA-' + CONVERT(VARCHAR(256), st.StaffUniqueId) + '-' + CONVERT(VARCHAR(20), sso.OrgId)
                         END
                     ) COLLATE Latin1_General_BIN
                 ),
@@ -739,11 +795,11 @@ BEGIN
             NULL AS preferredMiddleName,
             NULL AS preferredLastName, -- DS4 doesn't have PreferredLastSurname column
             NULL AS pronouns,
-            sr.staff_classification AS role,
+            sso.staff_classification AS role,
             stoa.roles AS roles,
             NULL AS userProfiles,
             CAST(st.StaffUniqueId AS NVARCHAR(256)) AS identifier,
-            sso.SchoolId AS educationOrganizationId,
+            sso.OrgId AS educationOrganizationId,
             st.StaffUSI AS participantUSI,
             ste.ElectronicMailAddress AS email,
             NULL AS sms,
@@ -755,19 +811,20 @@ BEGIN
                 '{"edfi":' +
                     '{"resource":"staffs",' +
                     '"naturalKey":{"staffUniqueId":"' + CAST(st.staffUniqueId AS NVARCHAR(256)) + '"},' +
-                    '"staffClassification":' + ISNULL('"' + sr.staff_classification + '"', 'null') + ',' +
-                    '"educationOrganizationId":' + ISNULL(CONVERT(VARCHAR(20), sso.SchoolId), 'null') + '}' +
+                    '"staffClassification":' + ISNULL('"' + sso.staff_classification + '"', 'null') + ',' +
+                    '"educationOrganizationId":' + ISNULL(CONVERT(VARCHAR(20), sso.OrgId), 'null') + '}' +
                 '}'
             ) AS metadata
         FROM edfi.staff st
             LEFT JOIN #staff_email ste ON st.staffusi = ste.staffusi
             LEFT JOIN #staff_ids si ON st.StaffUSI = si.StaffUSI
             LEFT JOIN #staff_orgs_agg stoa ON st.StaffUSI = stoa.StaffUSI
-            LEFT JOIN #staff_school sso ON st.StaffUSI = sso.StaffUSI
-            -- the role of this row's own school (NULL for a staff member with no school)
-            LEFT JOIN #staff_school_role sr
-                ON st.StaffUSI = sr.StaffUSI
-                AND sso.SchoolId = sr.SchoolId;
+            -- one row per org (school, or district for staff with no school), with that org's role
+            JOIN #staff_user_orgs sso ON st.StaffUSI = sso.StaffUSI
+            -- OneRoster requires a role. Leave out staff rows with none: no mapped classification
+            -- and no section anywhere. Staff with no school and no mapped district role have no
+            -- row at all.
+            WHERE sso.staff_classification IS NOT NULL;
 
         -- Parents
         INSERT INTO #staging_users
@@ -821,7 +878,8 @@ BEGIN
         FROM edfi.parent p
             LEFT JOIN #parent_email ce ON p.parentusi = ce.parentusi
             LEFT JOIN #parent_roles pr ON p.ParentUSI = pr.ParentUSI
-            LEFT JOIN #parent_primary_org ppo ON p.ParentUSI = ppo.ParentUSI
+            -- inner join: parents with no student at any school have no role, so they are left out
+            JOIN #parent_primary_org ppo ON p.ParentUSI = ppo.ParentUSI
         ;
 
         -- Enforce sourcedId uniqueness once, after load - cheaper than a clustered key

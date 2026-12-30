@@ -1,0 +1,60 @@
+meta {
+  name: roles required
+  type: http
+  seq: 11
+}
+
+get {
+  url: {{oneRosterUrl}}/{{rosterPath}}/users?limit=10000&offset=0&fields=sourcedId,roles,userIds,metadata
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{lea-odsApiToken}}
+}
+
+script:pre-request {
+  const token = bru.getEnvVar('lea-odsApiToken');
+  if (!token) {
+    throw new Error('Run the oauth folder to populate accessToken before calling OneRoster endpoints.');
+  }
+}
+
+tests {
+  // OneRoster 1.2 requires roles [1..*], and each entry requires roleType, role and org.
+  // Users with no role (staff with no mapped classification who teach nothing, students
+  // and contacts with no school) are left out by the users view, so every returned user
+  // must have at least one complete roles entry. Staff also carry their role in
+  // metadata.edfi.staffClassification.
+  const ROLES = ['aide', 'counselor', 'districtAdministrator', 'guardian', 'parent', 'principal',
+    'proctor', 'relative', 'siteAdministrator', 'student', 'systemAdministrator', 'teacher'];
+  const users = res.getBody()?.users || [];
+  const isStaff = u => u.userIds?.[0]?.type === 'staffUniqueId';
+
+  test("request succeeded", function() {
+    expect(res.getStatus()).to.equal(200);
+    expect(users.length).to.be.above(0);
+  });
+
+  test("every user has at least one roles entry", function() {
+    const bad = users.filter(u => !Array.isArray(u.roles) || u.roles.length === 0).map(u => u.sourcedId);
+    expect(bad, `users with no roles: ${bad.slice(0, 5).join(', ')}`).to.be.empty;
+  });
+
+  test("every roles entry has a valid role, roleType and org", function() {
+    const bad = users.filter(u => (u.roles || []).some(r =>
+      !ROLES.includes(r.role) || !['primary', 'secondary'].includes(r.roleType) || !r.org?.sourcedId
+    )).map(u => u.sourcedId);
+    expect(bad, `users with an incomplete roles entry: ${bad.slice(0, 5).join(', ')}`).to.be.empty;
+  });
+
+  test("staff carry their role in metadata", function() {
+    const staff = users.filter(isStaff);
+    const bad = staff.filter(u => !ROLES.includes(u.metadata?.edfi?.staffClassification)).map(u => u.sourcedId);
+    console.log(`staff users checked: ${staff.length}`);
+    // guard against passing on nothing (e.g. a capped page of students only)
+    expect(staff.length, 'no staff users returned').to.be.above(0);
+    expect(bad, `staff with no staffClassification: ${bad.slice(0, 5).join(', ')}`).to.be.empty;
+  });
+}
