@@ -221,49 +221,51 @@ async function doOneRosterEndpointOne(req, res, endpoint, config, extraWhere = n
 }
 
 /**
- * Get OneRoster response wrapper name for single records
+ * Single-record response wrapper key per view, from the OneRoster 1.2 Rostering REST binding.
+ * The spec keeps the key plural for demographics (SingleDemographicsDType).
  */
-function getWrapper(word) {
-    if (word=='academicsessions') return 'academicSession';
-    if (word=='classes') return 'class';
-    // The spec keeps the single-record key plural for demographics (SingleDemographicsDType).
-    if (word=='demographics') return 'demographics';
-    if (word=='gradingPeriod') return 'academicSession';
-    if (word=='term') return 'academicSession';
-    if (word=='school') return 'org';
-    if (word=='student') return 'user';
-    if (word=='teacher') return 'user';
-    const endings = { ies: 'y', es: 'e', s: '' };
-    return word.replace(
-        new RegExp(`(${Object.keys(endings).join('|')})$`),
-        r => endings[r]
-    );
+const SINGLE_RECORD_WRAPPERS = {
+    academicsessions: 'academicSession',
+    classes: 'class',
+    courses: 'course',
+    demographics: 'demographics',
+    enrollments: 'enrollment',
+    orgs: 'org',
+    users: 'user'
+};
+
+function getWrapper(endpoint) {
+    const wrapper = SINGLE_RECORD_WRAPPERS[endpoint];
+    if (!wrapper) {
+        throw new Error(`No single-record wrapper defined for endpoint: ${endpoint}`);
+    }
+    return wrapper;
 }
 
 // Collection endpoint exports (many records)
 export const academicSessions = async (req, res) => doOneRosterEndpointMany(req, res, 'academicsessions', configs.academicsessions);
-export const gradingPeriods = async (req, res) => doOneRosterEndpointMany(req, res, 'academicsessions', configs.academicsessions, "type='gradingPeriod'");
-export const terms = async (req, res) => doOneRosterEndpointMany(req, res, 'academicsessions', configs.academicsessions, "type='term'");
+export const gradingPeriods = async (req, res) => doOneRosterEndpointMany(req, res, 'academicsessions', configs.academicsessions, { type: 'gradingPeriod' });
+export const terms = async (req, res) => doOneRosterEndpointMany(req, res, 'academicsessions', configs.academicsessions, { type: 'term' });
 export const classes = async (req, res) => doOneRosterEndpointMany(req, res, 'classes', configs.classes);
 export const courses = async (req, res) => doOneRosterEndpointMany(req, res, 'courses', configs.courses);
 export const demographics = async (req, res) => doOneRosterEndpointMany(req, res, 'demographics', configs.demographics);
 export const enrollments = async (req, res) => doOneRosterEndpointMany(req, res, 'enrollments', configs.enrollments);
 export const orgs = async (req, res) => doOneRosterEndpointMany(req, res, 'orgs', configs.orgs);
-export const schools = async (req, res) => doOneRosterEndpointMany(req, res, 'orgs', configs.orgs, "type='school'");
+export const schools = async (req, res) => doOneRosterEndpointMany(req, res, 'orgs', configs.orgs, { type: 'school' });
 export const users = async (req, res) => doOneRosterEndpointMany(req, res, 'users', configs.users);
-export const students = async (req, res) => doOneRosterEndpointMany(req, res, 'users', configs.users, "role='student'");
-export const teachers = async (req, res) => doOneRosterEndpointMany(req, res, 'users', configs.users, "role='teacher'");
+export const students = async (req, res) => doOneRosterEndpointMany(req, res, 'users', configs.users, { role: 'student' });
+export const teachers = async (req, res) => doOneRosterEndpointMany(req, res, 'users', configs.users, { role: 'teacher' });
 
 // Single record endpoint exports
 export const academicSessionsOne = async (req, res) => doOneRosterEndpointOne(req, res, 'academicsessions', configs.academicsessions);
-export const gradingPeriodsOne = async (req, res) => doOneRosterEndpointOne(req, res, 'academicsessions', configs.academicsessions, "type='gradingPeriod'");
-export const termsOne = async (req, res) => doOneRosterEndpointOne(req, res, 'academicsessions', configs.academicsessions, "type='term'");
+export const gradingPeriodsOne = async (req, res) => doOneRosterEndpointOne(req, res, 'academicsessions', configs.academicsessions, { type: 'gradingPeriod' });
+export const termsOne = async (req, res) => doOneRosterEndpointOne(req, res, 'academicsessions', configs.academicsessions, { type: 'term' });
 export const classesOne = async (req, res) => doOneRosterEndpointOne(req, res, 'classes', configs.classes);
 export const coursesOne = async (req, res) => doOneRosterEndpointOne(req, res, 'courses', configs.courses);
 export const demographicsOne = async (req, res) => doOneRosterEndpointOne(req, res, 'demographics', configs.demographics);
 export const enrollmentsOne = async (req, res) => doOneRosterEndpointOne(req, res, 'enrollments', configs.enrollments);
 export const orgsOne = async (req, res) => doOneRosterEndpointOne(req, res, 'orgs', configs.orgs);
-export const schoolsOne = async (req, res) => doOneRosterEndpointOne(req, res, 'orgs', configs.orgs, "type='school'");
+export const schoolsOne = async (req, res) => doOneRosterEndpointOne(req, res, 'orgs', configs.orgs, { type: 'school' });
 export const usersOne = async (req, res) => doOneRosterEndpointOne(req, res, 'users', configs.users);
-export const studentsOne = async (req, res) => doOneRosterEndpointOne(req, res, 'users', configs.users, "role='student'");
-export const teachersOne = async (req, res) => doOneRosterEndpointOne(req, res, 'users', configs.users, "role='teacher'");
+export const studentsOne = async (req, res) => doOneRosterEndpointOne(req, res, 'users', configs.users, { role: 'student' });
+export const teachersOne = async (req, res) => doOneRosterEndpointOne(req, res, 'users', configs.users, { role: 'teacher' });

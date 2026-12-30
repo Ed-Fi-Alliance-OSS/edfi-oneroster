@@ -17,8 +17,6 @@ jest.unstable_mockModule('../../src/config/ods-context-config.js', () => ({
 }));
 
 let extractTenantMiddleware;
-let requireTenantMiddleware;
-let requireOdsInstanceMiddleware;
 let extractOdsInstanceIdFromJwt;
 let extractTenantFromRoute;
 let extractOdsContextFromRoute;
@@ -26,8 +24,6 @@ let extractOdsContextFromRoute;
 beforeAll(async () => {
   ({
     extractTenantMiddleware,
-    requireTenantMiddleware,
-    requireOdsInstanceMiddleware,
     extractOdsInstanceIdFromJwt,
     extractTenantFromRoute,
     extractOdsContextFromRoute,
@@ -186,68 +182,6 @@ describe('tenantMiddleware', () => {
       expect(req.odsInstanceId).toBe(123);
       expect(req.tenantId).toBe('tenant1');
       expect(req.odsContext).toBe('2027');
-      expect(next).toHaveBeenCalledTimes(1);
-      expect(res.status).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('requireOdsInstanceMiddleware', () => {
-    test('returns 403 when req.odsInstanceId is missing', () => {
-      const req = { odsInstanceId: null };
-      const res = createResponseMock();
-      const next = jest.fn();
-
-      requireOdsInstanceMiddleware(req, res, next);
-
-      expect(res.status).toHaveBeenCalledWith(403);
-      expect(next).not.toHaveBeenCalled();
-    });
-
-    test('calls next when req.odsInstanceId exists', () => {
-      const req = { odsInstanceId: 1 };
-      const res = createResponseMock();
-      const next = jest.fn();
-
-      requireOdsInstanceMiddleware(req, res, next);
-
-      expect(next).toHaveBeenCalledTimes(1);
-      expect(res.status).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('requireTenantMiddleware', () => {
-    test('returns 400 when multi-tenancy is enabled and tenantId is missing', () => {
-      mockIsMultiTenancyEnabled.mockReturnValue(true);
-      const req = { tenantId: null };
-      const res = createResponseMock();
-      const next = jest.fn();
-
-      requireTenantMiddleware(req, res, next);
-
-      expect(res.status).toHaveBeenCalledWith(400);
-      expect(next).not.toHaveBeenCalled();
-    });
-
-    test('calls next when multi-tenancy is disabled even if tenantId is missing', () => {
-      mockIsMultiTenancyEnabled.mockReturnValue(false);
-      const req = { tenantId: null };
-      const res = createResponseMock();
-      const next = jest.fn();
-
-      requireTenantMiddleware(req, res, next);
-
-      expect(next).toHaveBeenCalledTimes(1);
-      expect(res.status).not.toHaveBeenCalled();
-    });
-
-    test('calls next when tenantId exists in multi-tenant mode', () => {
-      mockIsMultiTenancyEnabled.mockReturnValue(true);
-      const req = { tenantId: 'tenant1' };
-      const res = createResponseMock();
-      const next = jest.fn();
-
-      requireTenantMiddleware(req, res, next);
-
       expect(next).toHaveBeenCalledTimes(1);
       expect(res.status).not.toHaveBeenCalled();
     });

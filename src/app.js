@@ -10,6 +10,7 @@ import { jwtVerifyWithPem } from './middleware/jwtVerifyWithPem.js';
 import { extractTenantMiddleware } from './middleware/tenantMiddleware.js';
 import { validateOdsInstanceFlow } from './middleware/odsInstanceValidationMiddleware.js';
 import { createCorrelationIdMiddleware } from './middleware/correlationIdMiddleware.js';
+import { applyResponseHeaders } from './middleware/responseHeadersMiddleware.js';
 import {
   isCorrelationIdEnabled,
   isCorrelationIdResponseHeaderEnabled,
@@ -85,6 +86,9 @@ const app = express();
 
 // Apply trust proxy configuration
 app.set('trust proxy', trustProxyEnabled);
+
+// No X-Powered-By; X-Content-Type-Options: nosniff on every response, including errors.
+applyResponseHeaders(app);
 
 // Correlation ID: mounted first so every log entry for the request, including those from the
 // middleware below, carries the ID.

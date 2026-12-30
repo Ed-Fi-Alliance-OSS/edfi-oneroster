@@ -1083,12 +1083,12 @@ describe('OneRosterQueryService', () => {
       expect(mockQuery.where).not.toHaveBeenCalled();
     });
 
-    test('should apply string extraWhere as raw SQL', () => {
-      const mockQuery = { whereRaw: jest.fn().mockReturnThis() };
+    test.each([["role='student'"], [['role', 'student']]])('should reject non-object extraWhere %p', extraWhere => {
+      const mockQuery = { whereRaw: jest.fn().mockReturnThis(), where: jest.fn().mockReturnThis() };
 
-      service.applyExtraWhere(mockQuery, "role='student'");
-
-      expect(mockQuery.whereRaw).toHaveBeenCalledWith("role='student'");
+      expect(() => service.applyExtraWhere(mockQuery, extraWhere)).toThrow(TypeError);
+      expect(mockQuery.whereRaw).not.toHaveBeenCalled();
+      expect(mockQuery.where).not.toHaveBeenCalled();
     });
 
     test('should apply object extraWhere using where', () => {
